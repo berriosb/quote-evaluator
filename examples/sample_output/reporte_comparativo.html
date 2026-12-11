@@ -1,93 +1,234 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quote Evaluator — SOL-GEN-FICTICIO-001</title>
+<meta name="description" content="Evaluación auditable de cotizaciones de generadores industriales con trazabilidad a fuente, reglas ISO 8528-1 sin alucinaciones y borradores HITL.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
- :root{--bg:#f8fafc;--card:#ffffff;--border:#e2e8f0;--ink:#0f172a;--muted:#64748b;--accent:#1d4ed8;--accent-bg:#eff6ff}
+ :root{
+  --canvas:#F5F4F0; --surface:#FFFFFF; --surface-sub:#FAFAF8; --surface-head:#F1EFEA;
+  --border:#E4E1D9; --border-strong:#D0CCC1;
+  --ink:#14171A; --ink-sec:#3C424B; --muted:#666D77;
+  --teal:#0E6B5E; --teal-bg:#E6F4F1; --teal-bd:#B5DFD7;
+  --amber:#9A4D08; --amber-bg:#FEF5E7; --amber-bd:#F6D7A7;
+  --red:#A61D24; --red-bg:#FDF0F0;
+  --mono:'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans:'IBM Plex Sans', system-ui, -apple-system, Segoe UI, sans-serif;
+  --shadow:0 1px 2px rgba(20,23,26,.04), 0 4px 12px rgba(20,23,26,.03);
+ }
  *{box-sizing:border-box}
- body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
- main{max-width:1220px;margin:0 auto;padding:28px 20px 56px}
- .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
- h1{margin:0 0 4px;font-size:24px;letter-spacing:-0.01em} h2{margin:22px 0 12px;font-size:17px} h3{margin:0 0 4px;font-size:15.5px}
- .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd}
+ body{font-family:var(--sans);margin:0;background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5}
+ .site-header{background:var(--surface);border-bottom:1px solid var(--border)}
+ .header-inner{max-width:1240px;margin:0 auto;padding:22px 24px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+ .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);font-weight:600;margin-bottom:4px}
+ h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-0.02em;line-height:1.2}
+ .subtitle{margin-top:4px;color:var(--muted);font-size:13px}
+ .header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .status-chip{font-family:var(--mono);font-size:11.5px;font-weight:500;padding:5px 10px;border-radius:6px;background:var(--surface-sub);border:1px solid var(--border);color:var(--ink-sec)}
+ .repo-link{font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none;padding:6px 12px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);transition:background .15s,border-color .15s}
+ .repo-link:hover{background:var(--surface-head);border-color:var(--ink)}
+
+ main{max-width:1240px;margin:0 auto;padding:24px 24px 64px}
+ h2{margin:26px 0 12px;font-size:15.5px;font-weight:700;letter-spacing:-0.01em;color:var(--ink)}
+ h3{margin:0 0 4px;font-size:15px;font-weight:600}
+ h4{margin:0 0 8px;font-size:12px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
  .muted{color:var(--muted);font-size:12.5px}
- .summary{background:var(--accent-bg);border:1px solid #bfdbfe;border-radius:12px;padding:14px 18px;margin:14px 0 18px;line-height:1.55;font-size:14px}
- .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:20px}
- .meta div{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 14px;font-size:13.5px}
- .tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:18px;flex-wrap:wrap}
- .tab{appearance:none;background:none;border:none;border-bottom:2px solid transparent;padding:9px 14px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;border-radius:6px 6px 0 0}
- .tab:hover{color:var(--ink);background:#f1f5f9}
- .tab.active{color:var(--accent);border-bottom-color:var(--accent);background:#fff}
- .panel{display:none} .panel.active{display:block}
- .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
- .chip{appearance:none;border:1px solid var(--border);background:#fff;color:var(--ink);padding:4px 11px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer}
+ .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+ .exec-summary{background:var(--surface);border:1px solid var(--border);border-left:3.5px solid var(--teal);border-radius:10px;padding:16px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+ .exec-label{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);margin-bottom:5px}
+ .exec-summary p{margin:0;font-size:14px;color:var(--ink);line-height:1.6}
+
+ .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+ .kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;box-shadow:var(--shadow)}
+ .kpi-label{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}
+ .kpi-val{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+ .kpi-sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+ .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border-strong);margin-bottom:18px;overflow-x:auto}
+ .tab{appearance:none;background:none;border:none;border-bottom:2px solid transparent;padding:10px 14px;font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s}
+ .tab:hover{color:var(--ink)}
+ .tab.active{color:var(--ink);border-bottom-color:var(--teal)}
+ .panel{display:none;animation:fadeIn .18s ease} .panel.active{display:block}
+ @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+ .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+ .filters{display:flex;gap:6px;flex-wrap:wrap}
+ .chip{appearance:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-sec);padding:5px 11px;border-radius:999px;font-family:var(--sans);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
+ .chip:hover{border-color:var(--ink);color:var(--ink)}
  .chip.active{background:var(--ink);color:#fff;border-color:var(--ink)}
- .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--card)}
- table{width:100%;border-collapse:collapse;font-size:12.75px}
- th,td{padding:9px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
- th{background:#f1f5f9;font-weight:600} .c{text-align:center} .r{text-align:right;white-space:nowrap}
- .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
- .tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11.5px;font-weight:600}
- .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px}
- .draft-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+
+ .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+ table{width:100%;border-collapse:collapse;font-size:13px}
+ th,td{padding:10px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+ tbody tr:last-child td{border-bottom:none}
+ th{background:var(--surface-head);font-weight:600;font-size:12px;color:var(--ink-sec);white-space:nowrap}
+ .row-click{cursor:pointer;transition:background .12s}
+ .row-click:hover{background:#F8F7F4}
+ .c{text-align:center} .r{text-align:right;white-space:nowrap} .nowrap{white-space:nowrap}
+ .obs-col{min-width:190px;font-size:12.5px;color:var(--ink-sec)}
+ .rank-badge{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:600;background:var(--surface-head);color:var(--ink)}
+ .rank-1{background:var(--teal);color:#fff}
+ .offer-code{display:inline-flex;align-items:center;justify-content:center;min-width:28px;padding:2px 7px;border-radius:6px;font-family:var(--mono);font-size:12.5px;font-weight:600;background:var(--surface-head);border:1px solid var(--border);color:var(--ink)}
+ .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+ .tag{display:inline-block;padding:2px 7px;border-radius:5px;font-family:var(--mono);font-size:11px;font-weight:600;white-space:nowrap}
+ .role-tag{color:#1E3A5F;background:#EAF1F8}
+ .pending-tag{color:var(--amber);background:var(--amber-bg)}
+
+ .note-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+ .note-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;font-size:13px;color:var(--ink-sec)}
+ .note-box strong{color:var(--ink);display:block;margin-bottom:4px;font-size:13px}
+
+ .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:15px 18px;margin-bottom:12px;box-shadow:var(--shadow)}
+ .audit-card summary{cursor:pointer;list-style:none}
+ .audit-card summary::-webkit-details-marker{display:none}
+ .audit-sum-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .rationale-line{font-size:13.5px;color:var(--ink-sec);flex:1;min-width:240px}
+ .audit-body{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+ .audit-meta{font-size:12px;color:var(--muted);margin-bottom:12px}
+ .audit-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ .audit-list{margin:0;padding-left:0;list-style:none}
+ .audit-list li{margin-bottom:7px;font-size:13px;color:var(--ink-sec);display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+ .rule-id,.field-key{font-family:var(--mono);font-size:11.5px;background:var(--surface-head);padding:2px 6px;border-radius:4px;color:var(--ink)}
+ .cite-btn{appearance:none;border:1px solid var(--teal-bd);background:var(--teal-bg);color:var(--teal);font-family:var(--mono);font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:4px;cursor:pointer;transition:background .15s}
+ .cite-btn:hover{background:#d2ece6}
+ .excerpt{color:var(--muted);font-size:12.5px}
+
+ .hitl-banner{background:var(--amber-bg);border:1px solid var(--amber-bd);color:#783B05;border-radius:10px;padding:12px 16px;font-size:13px;margin-bottom:14px}
+ .draft-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+ .draft-kicker{display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}
+ .mail-headers{background:var(--surface-sub);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:12.5px;margin-bottom:10px;display:grid;gap:4px}
+ .mail-headers span:first-child{color:var(--muted);font-weight:600;margin-right:4px}
+ .mail-body{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;line-height:1.6;background:var(--surface-sub);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin:0;color:var(--ink)}
  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
- .btn{appearance:none;border:1px solid var(--border);background:#fff;color:var(--ink);padding:6px 11px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer}
- .btn:hover{background:#f1f5f9} .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)} .btn.primary:hover{background:#1e40af}
- .hitl-banner{background:#fefce8;border:1px solid #fde047;color:#854d0e;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px}
- summary{cursor:pointer;line-height:1.6} ul{margin:6px 0 10px;padding-left:20px} li{margin-bottom:5px;line-height:1.45}
- pre{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;margin:8px 0 0;overflow-x:auto}
- .card pre{font-family:inherit;font-size:13.5px}
- #panel-json pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;max-height:580px;overflow:auto}
- code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
+ .btn{appearance:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:7px;font-family:var(--sans);font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}
+ .btn:hover{background:var(--surface-head)}
+ .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+ .btn.primary:hover{background:#2A3038}
+
+ .src-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .src-card{padding:0;overflow:hidden}
+ .src-head{padding:10px 14px;background:var(--surface-head);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+ .file-title{font-family:var(--mono);font-weight:600;font-size:12.5px;background:none;padding:0}
+ .src-body{padding:8px 0;font-family:var(--mono);font-size:12.5px}
+ .src-line{display:grid;grid-template-columns:36px 1fr;padding:2px 12px;transition:background .25s}
+ .src-line.cited{background:#F2FAF8}
+ .src-line.flash{background:#FDE68A !important}
+ .ln{color:var(--muted);user-select:none;text-align:right;padding-right:12px}
+ .lc{white-space:pre-wrap;color:var(--ink)}
+
+ .json-pre{background:#16191D;color:#E6E9EE;border-radius:8px;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.55;max-height:600px;overflow:auto;margin:10px 0 0}
+ code{font-family:var(--mono);background:var(--surface-head);padding:1px 5px;border-radius:4px;font-size:12px}
+
+ footer{max-width:1240px;margin:0 auto;padding:18px 24px 36px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+ footer a{color:var(--ink-sec);text-decoration:none;font-weight:500} footer a:hover{text-decoration:underline}
+
+ @media (max-width:960px){
+  .kpi-grid,.audit-cols,.note-grid,.src-grid{grid-template-columns:1fr}
+  .header-inner,main{padding-left:16px;padding-right:16px}
+ }
 </style></head>
-<body><main>
-<div class="topbar">
- <div>
-  <h1>Evaluación de cotizaciones — SOL-GEN-FICTICIO-001</h1>
-  <div class="muted">Generador eléctrico de al menos 1.200 kW COP · reglas v2026.12.1 · generado 2026-12-11T11:39:42+00:00 (UTC)</div>
+<body>
+<header class="site-header">
+ <div class="header-inner">
+  <div>
+   <div class="eyebrow">Evaluación Auditable de Cotizaciones · Reglas v2026.12.1</div>
+   <h1>Generador eléctrico de al menos 1.200 kW COP</h1>
+   <div class="subtitle">Solicitud <code class="mono">SOL-GEN-FICTICIO-001</code> · Generado <span class="mono">2026-12-11T12:02:58+00:00</span> (UTC)</div>
+  </div>
+  <div class="header-actions">
+   <span class="status-chip">Caso ficticio · HITL sin envío</span>
+   <a class="repo-link" href="https://github.com/berriosb/quote-evaluator" target="_blank" rel="noopener">Ver código en GitHub ↗</a>
+  </div>
  </div>
- <span class="pill">Caso ficticio · Sin envío automático (HITL)</span>
-</div>
+</header>
 
-<div class="summary"><b>Resumen ejecutivo:</b> La oferta A es la mejor opción completa y verificable hoy (USD 185.000, 21 días, garantía de 12 meses). La oferta C cumple la potencia (USD 187.000, 35 días), pero falta confirmar: garantía. La oferta B (1.500 kVA PRP, USD 160.000, 14 días) no es comparable hasta que el proveedor confirme la potencia en kW COP; si cumple el requisito, podría cambiar el ranking. La oferta A2 se excluyó por ser duplicado de A. La adjudicación final la decide una persona: este sistema no envía correos ni adjudica.</div>
+<main>
+ <section class="exec-summary" aria-label="Resumen ejecutivo">
+  <div class="exec-label">Decisión preliminar</div>
+  <p>La oferta A es la mejor opción completa y verificable hoy (USD 185.000, 21 días, garantía de 12 meses). La oferta C cumple la potencia (USD 187.000, 35 días), pero falta confirmar: garantía. La oferta B (1.500 kVA PRP, USD 160.000, 14 días) no es comparable hasta que el proveedor confirme la potencia en kW COP; si cumple el requisito, podría cambiar el ranking. La oferta A2 se excluyó por ser duplicado de A. La adjudicación final la decide una persona: este sistema no envía correos ni adjudica.</p>
+ </section>
 
-<div class="meta">
- <div><b>Requisito técnico</b><br>≥ 1.200 kW COP</div>
- <div><b>Tipo de cambio</b><br>1 EUR = 1,10 USD (ficticio)</div>
- <div><b>Cotizaciones recibidas / únicas</b><br>4 / 3</div>
- <div><b>Extracción y costo</b><br>deterministic · LLM: 0 (caché 0) · USD 0.000000</div>
-</div>
+ <section class="kpi-grid" aria-label="Indicadores clave">
+  <div class="kpi">
+   <div class="kpi-label">Requisito mínimo</div>
+   <div class="kpi-val">≥ 1.200 kW COP</div>
+   <div class="kpi-sub">Sin equivalencias implícitas (ISO 8528-1)</div>
+  </div>
+  <div class="kpi">
+   <div class="kpi-label">Tipo de cambio</div>
+   <div class="kpi-val">1 EUR = 1,10 USD</div>
+   <div class="kpi-sub">Tasa ficticia exacta con Decimal</div>
+  </div>
+  <div class="kpi">
+   <div class="kpi-label">Cotizaciones evaluadas</div>
+   <div class="kpi-val">3 únicas / 4 recibidas</div>
+   <div class="kpi-sub">Duplicados filtrados por SHA-256</div>
+  </div>
+  <div class="kpi">
+   <div class="kpi-label">Extracción y costo IA</div>
+   <div class="kpi-val">USD 0,00</div>
+   <div class="kpi-sub">Modo deterministic · LLM: 0 (caché 0)</div>
+  </div>
+ </section>
 
-<nav class="tabs" role="tablist">
- <button class="tab active" type="button" data-tab="comparativo">1. Cuadro comparativo y gobernanza</button>
- <button class="tab" type="button" data-tab="auditoria">2. Auditoría y citas a fuente (4)</button>
- <button class="tab" type="button" data-tab="borradores">3. Borradores HITL sin enviar (2)</button>
- <button class="tab" type="button" data-tab="json">4. Audit Log JSON</button>
-</nav>
+ <nav class="tabs" role="tablist">
+  <button class="tab active" type="button" data-tab="comparativo">1. Cuadro comparativo y gobernanza</button>
+  <button class="tab" type="button" data-tab="auditoria">2. Auditoría y citas (4)</button>
+  <button class="tab" type="button" data-tab="borradores">3. Borradores HITL sin enviar (2)</button>
+  <button class='tab' type='button' data-tab='fuentes'>4. Documentos fuente (4)</button>
+  <button class="tab" type="button" data-tab="json">5. Audit Log JSON</button>
+ </nav>
 
-<section id="panel-comparativo" class="panel active">
- <div class="filters">
-  <button class="chip active" type="button" data-filter="ALL">Todas (4)</button>
-  <button class="chip" type="button" data-filter="ELIGIBLE">Elegibles</button>
-  <button class="chip" type="button" data-filter="OBSERVED_MISSING_DATA">Observadas</button>
-  <button class="chip" type="button" data-filter="HOLD_TECHNICAL_AMBIGUITY">Retenidas (técnica)</button>
-  <button class="chip" type="button" data-filter="DUPLICATE">Duplicados</button>
- </div>
- <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Oferta</th><th>Estado</th><th>Potencia reportada</th><th>Comparable</th><th class="r">Precio (USD)</th><th class="r">USD/kW COP*</th><th class="r">Entrega</th><th>Garantía</th><th>Observaciones</th></tr></thead>
- <tbody id="compare-tbody"><tr data-status='ELIGIBLE'><td class='c'><b>#1</b></td><td class='c'><b>A</b></td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Elegible</span></td><td>1.200 kW COP</td><td>1.200 kW COP</td><td class='r'><b>USD 185.000</b></td><td class='r'>USD 154,17</td><td class='r'>21 días</td><td>12 meses</td><td>Completa</td></tr><tr data-status='DUPLICATE'><td class='c'><b>—</b></td><td class='c'><b>A2</b></td><td><span class='badge' style='color:#475569;background:#e2e8f0'>Duplicado</span></td><td>1.200 kW COP</td><td>—</td><td class='r'><b>—</b></td><td class='r'>—</td><td class='r'>21 días</td><td>12 meses</td><td>Duplicado de A</td></tr><tr data-status='HOLD_TECHNICAL_AMBIGUITY'><td class='c'><b>—</b></td><td class='c'><b>B</b></td><td><span class='badge' style='color:#b91c1c;background:#fee2e2'>Retenida: potencia no comparable</span></td><td>1.500 kVA PRP</td><td>No comparable</td><td class='r'><b>USD 160.000</b></td><td class='r'>—</td><td class='r'>14 días</td><td>No informada</td><td>Solicitar potencia COP en kW; Falta garantía (no informada)</td></tr><tr data-status='OBSERVED_MISSING_DATA'><td class='c'><b>#2</b></td><td class='c'><b>C</b></td><td><span class='badge' style='color:#b45309;background:#fef3c7'>Observada: faltan datos</span></td><td>1.250 kW COP</td><td>1.250 kW COP</td><td class='r'><b>USD 187.000</b><br><small class='muted'>EUR 170.000 × 1,10</small></td><td class='r'>USD 149,60</td><td class='r'>35 días</td><td>Declarada &quot;no indicada&quot;</td><td>Falta garantía (declarada &quot;no indicada&quot;)</td></tr></tbody></table></div>
- <p class="muted">* Informativo, solo para ofertas comparables. El ranking prioriza ofertas completas, luego menor precio total y menor plazo.</p>
- <h2>Cola de gobernanza (estado <code>PENDING_HUMAN_APPROVAL</code>)</h2>
- <div class="card"><ul><li><code>GOV-TEC-B</code> <span class='tag' style='color:#1d4ed8;background:#dbeafe'>Ingeniería</span> <span class='tag' style='color:#92400e;background:#fef3c7'>PENDING_HUMAN_APPROVAL</span> Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1.</li><li><code>GOV-COM-C</code> <span class='tag' style='color:#1d4ed8;background:#dbeafe'>Compras</span> <span class='tag' style='color:#92400e;background:#fef3c7'>PENDING_HUMAN_APPROVAL</span> Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación.</li><li><code>GOV-DEC-A</code> <span class='tag' style='color:#1d4ed8;background:#dbeafe'>Ingeniería y Compras</span> <span class='tag' style='color:#92400e;background:#fef3c7'>PENDING_HUMAN_APPROVAL</span> Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas.</li></ul></div>
- 
-</section>
+ <section id="panel-comparativo" class="panel active">
+  <div class="toolbar">
+   <div class="filters">
+    <button class="chip active" type="button" data-filter="ALL">Todas (4)</button>
+    <button class="chip" type="button" data-filter="ELIGIBLE">Elegibles (1)</button>
+    <button class="chip" type="button" data-filter="OBSERVED_MISSING_DATA">Observadas (1)</button>
+    <button class="chip" type="button" data-filter="HOLD_TECHNICAL_AMBIGUITY">Retenidas (1)</button>
+    <button class="chip" type="button" data-filter="DUPLICATE">Duplicados (1)</button>
+   </div>
+   <span class="muted">Haz clic en cualquier fila para ver sus reglas y citas a fuente</span>
+  </div>
 
-<section id="panel-auditoria" class="panel">
- <h2>Registro de decisiones, reglas versionadas y trazabilidad línea a línea</h2>
- <details class='card' open><summary><b>Oferta A</b> <span class='badge' style='color:#15803d;background:#dcfce7'>Elegible</span> — Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.</summary><p class='muted'>Archivo <code>oferta_A.txt</code> · sha256 <code>1d1ba01565057caf…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Oferta única verificada (sha256=1d1ba0156505).</li><li><code>R-CMP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Todos los campos requeridos están presentes.</li><li><code>R-CUR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> USD 185.000 × 1,00 = USD 185.000.</li><li><code>R-PWR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> 1.200 ≥ 1.200 kW COP.</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_A.txt:L4</code> «Potencia nominal: 1.200 kW COP»</li><li><code>price</code> ← <code>oferta_A.txt:L5</code> «Precio total: USD 185.000»</li><li><code>delivery_days</code> ← <code>oferta_A.txt:L6</code> «Plazo de entrega: 21 dias»</li><li><code>warranty_months</code> ← <code>oferta_A.txt:L7</code> «Garantia: 12 meses»</li></ul></details><details class='card' open><summary><b>Oferta A2</b> <span class='badge' style='color:#475569;background:#e2e8f0'>Duplicado</span> — Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.</summary><p class='muted'>Archivo <code>oferta_A2.txt</code> · sha256 <code>1d1ba01565057caf…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#991b1b;background:#fee2e2'>FAIL</span> Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_A2.txt:L4</code> «Potencia nominal: 1.200 kW COP»</li><li><code>price</code> ← <code>oferta_A2.txt:L5</code> «Precio total: USD 185.000»</li><li><code>delivery_days</code> ← <code>oferta_A2.txt:L6</code> «Plazo de entrega: 21 dias»</li><li><code>warranty_months</code> ← <code>oferta_A2.txt:L7</code> «Garantia: 12 meses»</li></ul></details><details class='card' open><summary><b>Oferta B</b> <span class='badge' style='color:#b91c1c;background:#fee2e2'>Retenida: potencia no comparable</span> — Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.</summary><p class='muted'>Archivo <code>oferta_B.txt</code> · sha256 <code>0c096e3feeaa0bd0…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Oferta única verificada (sha256=0c096e3feeaa).</li><li><code>R-CMP-001</code> <span class='tag' style='color:#b45309;background:#fef3c7'>WARN</span> Faltantes detectados: garantía (ABSENT).</li><li><code>R-CUR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> USD 160.000 × 1,00 = USD 160.000.</li><li><code>R-PWR-001</code> <span class='tag' style='color:#b91c1c;background:#fee2e2'>HOLD</span> No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_B.txt:L4</code> «Potencia nominal: 1.500 kVA PRP»</li><li><code>price</code> ← <code>oferta_B.txt:L5</code> «Precio total: USD 160.000»</li><li><code>delivery_days</code> ← <code>oferta_B.txt:L6</code> «Plazo de entrega: 14 dias»</li></ul></details><details class='card' open><summary><b>Oferta C</b> <span class='badge' style='color:#b45309;background:#fef3c7'>Observada: faltan datos</span> — Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.</summary><p class='muted'>Archivo <code>oferta_C.txt</code> · sha256 <code>763315f5bdcd1b78…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Oferta única verificada (sha256=763315f5bdcd).</li><li><code>R-CMP-001</code> <span class='tag' style='color:#b45309;background:#fef3c7'>WARN</span> Faltantes detectados: garantía (DECLARED_NOT_INDICATED).</li><li><code>R-CUR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> EUR 170.000 × 1,10 = USD 187.000.</li><li><code>R-PWR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> 1.250 ≥ 1.200 kW COP.</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_C.txt:L4</code> «Potencia nominal: 1.250 kW COP»</li><li><code>price</code> ← <code>oferta_C.txt:L5</code> «Precio total: EUR 170.000»</li><li><code>delivery_days</code> ← <code>oferta_C.txt:L6</code> «Plazo de entrega: 35 dias»</li><li><code>faltante:warranty_months</code> ← <code>oferta_C.txt:L7</code> «Garantia: garantia no indicada»</li></ul></details>
-</section>
+  <div class="table-wrap"><table>
+   <thead><tr>
+    <th class="c">Rank</th><th class="c">Oferta</th><th>Estado</th><th>Potencia reportada</th><th>Comparable</th>
+    <th class="r">Precio (USD)</th><th class="r">USD/kW COP*</th><th class="r">Entrega</th><th>Garantía</th><th>Observaciones</th>
+   </tr></thead>
+   <tbody id="compare-tbody"><tr class='row-click' data-status='ELIGIBLE' data-audit-label='A' title='Clic para inspeccionar auditoría y citas de Oferta A'><td class='c'><span class='rank-badge rank-1'>#1</span></td><td class='c'><span class='offer-code'>A</span></td><td><span class='badge' style='color:#0E6B5E;background:#E6F4F1;border-color:#B5DFD7'>Elegible</span></td><td class='mono nowrap'>1.200 kW COP</td><td class='mono nowrap'>1.200 kW COP</td><td class='r mono'><b>USD 185.000</b></td><td class='r mono'>USD 154,17</td><td class='r mono'>21 d</td><td>12 meses</td><td class='obs-col'>Completa</td></tr><tr class='row-click' data-status='DUPLICATE' data-audit-label='A2' title='Clic para inspeccionar auditoría y citas de Oferta A2'><td class='c'><span class='muted'>—</span></td><td class='c'><span class='offer-code'>A2</span></td><td><span class='badge' style='color:#475467;background:#F2F4F7;border-color:#D8DEE6'>Duplicado</span></td><td class='mono nowrap'>1.200 kW COP</td><td class='mono nowrap'>—</td><td class='r mono'><b>—</b></td><td class='r mono'>—</td><td class='r mono'>21 d</td><td>12 meses</td><td class='obs-col'>Duplicado de A</td></tr><tr class='row-click' data-status='HOLD_TECHNICAL_AMBIGUITY' data-audit-label='B' title='Clic para inspeccionar auditoría y citas de Oferta B'><td class='c'><span class='muted'>—</span></td><td class='c'><span class='offer-code'>B</span></td><td><span class='badge' style='color:#A61D24;background:#FDF0F0;border-color:#F3C2C4'>Retenida · no comparable</span></td><td class='mono nowrap'>1.500 kVA PRP</td><td class='mono nowrap'>No comparable</td><td class='r mono'><b>USD 160.000</b></td><td class='r mono'>—</td><td class='r mono'>14 d</td><td>No informada</td><td class='obs-col'>Solicitar potencia COP en kW; Falta garantía (no informada)</td></tr><tr class='row-click' data-status='OBSERVED_MISSING_DATA' data-audit-label='C' title='Clic para inspeccionar auditoría y citas de Oferta C'><td class='c'><span class='rank-badge rank-2'>#2</span></td><td class='c'><span class='offer-code'>C</span></td><td><span class='badge' style='color:#9A4D08;background:#FEF5E7;border-color:#F6D7A7'>Observada · faltan datos</span></td><td class='mono nowrap'>1.250 kW COP</td><td class='mono nowrap'>1.250 kW COP</td><td class='r mono'><b>USD 187.000</b><br><small class='muted mono'>EUR 170.000 × 1,10</small></td><td class='r mono'>USD 149,60</td><td class='r mono'>35 d</td><td>Declarada &quot;no indicada&quot;</td><td class='obs-col'>Falta garantía (declarada &quot;no indicada&quot;)</td></tr></tbody>
+  </table></div>
+  <p class="muted">* USD/kW COP es informativo (solo ofertas comparables). El ranking prioriza ofertas completas, luego menor precio total y menor plazo.</p>
 
-<section id="panel-borradores" class="panel">
- <div class="hitl-banner"><b>Control Human-in-the-Loop activo:</b> ningún correo fue enviado ni existe cliente SMTP. Cada proveedor recibe un borrador aislado sin precios ni nombres de competidores.</div>
- <div class='card'><div class='draft-head'><div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001</h3><p class='muted'>Para: <b>Proveedor B</b> · Estado: <b>DRAFT_NOT_SENT</b> · envío automático: <b>deshabilitado</b></p></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(0, this)'>Copiar texto</button><button class='btn primary' type='button' onclick='downloadEml(0)'>Descargar .eml</button></div></div><pre id='draft-body-0'>Estimado equipo de Proveedor B:
+  <div class="note-grid">
+   <div class="note-box">
+    <strong>Por qué no se convierte 1.500 kVA PRP a kW COP</strong>
+    Bajo ISO 8528-1, <code>PRP</code> (Prime Rated Power) y <code>COP</code> (Continuous Operating Power) son regímenes distintos y <code>kVA → kW</code> depende del factor de potencia del alternador. Aplicar un factor asumido (ej. 0,8) induciría un error de ingeniería; el motor bloquea la comparación y genera consulta técnica.
+   </div>
+   <div class="note-box">
+    <strong>Deduplicación y trazabilidad verificable</strong>
+    Cada documento se hashea en SHA-256 antes de comparar: <code>A2</code> coincide byte a byte con <code>A</code> y se excluye del ranking sin perder rastro en auditoría. Cada campo extraído apunta al archivo y línea exacta de origen.
+   </div>
+  </div>
+
+  <h2>Cola de gobernanza — acciones en estado <code>PENDING_HUMAN_APPROVAL</code></h2>
+  <div class="table-wrap"><table>
+   <thead><tr><th>ID</th><th>Responsable</th><th>Estado</th><th>Acción requerida antes de continuar</th></tr></thead>
+   <tbody><tr><td class='mono nowrap'><code>GOV-TEC-B</code></td><td class='nowrap'><span class='tag role-tag'>Ingeniería</span></td><td class='nowrap'><span class='tag pending-tag'>PENDING_HUMAN_APPROVAL</span></td><td>Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1.</td></tr><tr><td class='mono nowrap'><code>GOV-COM-C</code></td><td class='nowrap'><span class='tag role-tag'>Compras</span></td><td class='nowrap'><span class='tag pending-tag'>PENDING_HUMAN_APPROVAL</span></td><td>Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación.</td></tr><tr><td class='mono nowrap'><code>GOV-DEC-A</code></td><td class='nowrap'><span class='tag role-tag'>Ingeniería y Compras</span></td><td class='nowrap'><span class='tag pending-tag'>PENDING_HUMAN_APPROVAL</span></td><td>Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas.</td></tr></tbody>
+  </table></div>
+  
+ </section>
+
+ <section id="panel-auditoria" class="panel">
+  <h2>Registro de decisiones, reglas versionadas y trazabilidad a fuente</h2>
+  <details class='card audit-card' id='audit-A' open><summary><div class='audit-sum-left'><span class='offer-code'>A</span><span class='badge' style='color:#0E6B5E;background:#E6F4F1;border-color:#B5DFD7'>Elegible</span><span class='rationale-line'>Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_A.txt</code> · SHA-256 <code class='mono'>1d1ba01565057caf…</code> · Fingerprint <code class='mono'>6b44540bcaf3…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Oferta única verificada (sha256=1d1ba0156505).</span></li><li><code class='rule-id'>R-CMP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Todos los campos requeridos están presentes.</span></li><li><code class='rule-id'>R-CUR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>USD 185.000 × 1,00 = USD 185.000.</span></li><li><code class='rule-id'>R-PWR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>1.200 ≥ 1.200 kW COP.</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='4'>oferta_A.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.200 kW COP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='5'>oferta_A.txt:L5 ↗</button> <span class='excerpt'>«Precio total: USD 185.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='6'>oferta_A.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 21 dias»</span></li><li><code class='field-key'>warranty_months</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='7'>oferta_A.txt:L7 ↗</button> <span class='excerpt'>«Garantia: 12 meses»</span></li></ul></div></div></div></details><details class='card audit-card' id='audit-A2' open><summary><div class='audit-sum-left'><span class='offer-code'>A2</span><span class='badge' style='color:#475467;background:#F2F4F7;border-color:#D8DEE6'>Duplicado</span><span class='rationale-line'>Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_A2.txt</code> · SHA-256 <code class='mono'>1d1ba01565057caf…</code> · Fingerprint <code class='mono'>6b44540bcaf3…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#8C1A20;background:#FCE8E8'>FAIL</span> <span>Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='4'>oferta_A2.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.200 kW COP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='5'>oferta_A2.txt:L5 ↗</button> <span class='excerpt'>«Precio total: USD 185.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='6'>oferta_A2.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 21 dias»</span></li><li><code class='field-key'>warranty_months</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='7'>oferta_A2.txt:L7 ↗</button> <span class='excerpt'>«Garantia: 12 meses»</span></li></ul></div></div></div></details><details class='card audit-card' id='audit-B' open><summary><div class='audit-sum-left'><span class='offer-code'>B</span><span class='badge' style='color:#A61D24;background:#FDF0F0;border-color:#F3C2C4'>Retenida · no comparable</span><span class='rationale-line'>Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_B.txt</code> · SHA-256 <code class='mono'>0c096e3feeaa0bd0…</code> · Fingerprint <code class='mono'>0a2478282bd4…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Oferta única verificada (sha256=0c096e3feeaa).</span></li><li><code class='rule-id'>R-CMP-001</code> <span class='tag' style='color:#9A4D08;background:#FEF5E7'>WARN</span> <span>Faltantes detectados: garantía (ABSENT).</span></li><li><code class='rule-id'>R-CUR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>USD 160.000 × 1,00 = USD 160.000.</span></li><li><code class='rule-id'>R-PWR-001</code> <span class='tag' style='color:#A61D24;background:#FDF0F0'>HOLD</span> <span>No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_B.txt' data-src-line='4'>oferta_B.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.500 kVA PRP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_B.txt' data-src-line='5'>oferta_B.txt:L5 ↗</button> <span class='excerpt'>«Precio total: USD 160.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_B.txt' data-src-line='6'>oferta_B.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 14 dias»</span></li></ul></div></div></div></details><details class='card audit-card' id='audit-C' open><summary><div class='audit-sum-left'><span class='offer-code'>C</span><span class='badge' style='color:#9A4D08;background:#FEF5E7;border-color:#F6D7A7'>Observada · faltan datos</span><span class='rationale-line'>Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_C.txt</code> · SHA-256 <code class='mono'>763315f5bdcd1b78…</code> · Fingerprint <code class='mono'>a4d8910a5921…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Oferta única verificada (sha256=763315f5bdcd).</span></li><li><code class='rule-id'>R-CMP-001</code> <span class='tag' style='color:#9A4D08;background:#FEF5E7'>WARN</span> <span>Faltantes detectados: garantía (DECLARED_NOT_INDICATED).</span></li><li><code class='rule-id'>R-CUR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>EUR 170.000 × 1,10 = USD 187.000.</span></li><li><code class='rule-id'>R-PWR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>1.250 ≥ 1.200 kW COP.</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='4'>oferta_C.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.250 kW COP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='5'>oferta_C.txt:L5 ↗</button> <span class='excerpt'>«Precio total: EUR 170.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='6'>oferta_C.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 35 dias»</span></li><li><code class='field-key'>faltante:warranty_months</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='7'>oferta_C.txt:L7 ↗</button> <span class='excerpt'>«Garantia: garantia no indicada»</span></li></ul></div></div></div></details>
+ </section>
+
+ <section id="panel-borradores" class="panel">
+  <div class="hitl-banner"><b>Control Human-in-the-Loop (HITL) obligatorio:</b> este sistema no incluye cliente SMTP ni realiza envíos automáticos. Cada proveedor recibe un borrador aislado sin exponer precios, nombres ni condiciones de otros ofertantes.</div>
+  <article class='card draft-card'><div class='draft-head'><div><div class='draft-kicker'><span class='tag pending-tag'>DRAFT_NOT_SENT</span> <span class='mono muted'>BORRADOR-SOL-GEN-FICTICIO-001-B · envío automático: deshabilitado</span></div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001</h3></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(0, this)'>Copiar cuerpo</button><button class='btn primary' type='button' onclick='downloadEml(0)'>Descargar .eml</button></div></div><div class='mail-headers'><div><span>Para:</span> <b>Proveedor B</b> <span class='muted'>[completar destinatario]</span></div><div><span>Cabeceras:</span> <code>X-Unsent: 1</code> · <code>X-Draft-Status: DRAFT_NOT_SENT</code></div></div><pre class='mail-body' id='draft-body-0'>Estimado equipo de Proveedor B:
 
 Gracias por su cotización COT-B-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:
 
@@ -98,7 +239,7 @@ Quedamos atentos a su respuesta.
 
 Saludos cordiales,
 [Nombre del responsable]
-[Cargo] | Ingeniería y Compras</pre></div><div class='card'><div class='draft-head'><div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001</h3><p class='muted'>Para: <b>Proveedor C</b> · Estado: <b>DRAFT_NOT_SENT</b> · envío automático: <b>deshabilitado</b></p></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(1, this)'>Copiar texto</button><button class='btn primary' type='button' onclick='downloadEml(1)'>Descargar .eml</button></div></div><pre id='draft-body-1'>Estimado equipo de Proveedor C:
+[Cargo] | Ingeniería y Compras</pre></article><article class='card draft-card'><div class='draft-head'><div><div class='draft-kicker'><span class='tag pending-tag'>DRAFT_NOT_SENT</span> <span class='mono muted'>BORRADOR-SOL-GEN-FICTICIO-001-C · envío automático: deshabilitado</span></div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001</h3></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(1, this)'>Copiar cuerpo</button><button class='btn primary' type='button' onclick='downloadEml(1)'>Descargar .eml</button></div></div><div class='mail-headers'><div><span>Para:</span> <b>Proveedor C</b> <span class='muted'>[completar destinatario]</span></div><div><span>Cabeceras:</span> <code>X-Unsent: 1</code> · <code>X-Draft-Status: DRAFT_NOT_SENT</code></div></div><pre class='mail-body' id='draft-body-1'>Estimado equipo de Proveedor C:
 
 Gracias por su cotización COT-C-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:
 
@@ -108,19 +249,21 @@ Quedamos atentos a su respuesta.
 
 Saludos cordiales,
 [Nombre del responsable]
-[Cargo] | Ingeniería y Compras</pre></div>
-</section>
+[Cargo] | Ingeniería y Compras</pre></article>
+ </section>
 
-<section id="panel-json" class="panel">
- <div class="card">
-  <div class="draft-head">
-   <div><h3>audit_log.json</h3><p class="muted">Salida estructurada y auditable generada por el motor Python.</p></div>
-   <div class="btn-row">
-    <button class="btn" type="button" onclick="copyJson(this)">Copiar JSON</button>
-    <button class="btn primary" type="button" onclick="downloadJson()">Descargar JSON</button>
+ <section id="panel-fuentes" class="panel"><h2>Documentos fuente evaluados (líneas citadas resaltadas)</h2><div class='src-grid'><article class='card src-card' id='doc-oferta_A.txt'><div class='src-head'><div><code class='file-title'>oferta_A.txt</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>Elegible</span></div><span class='mono muted'>sha256: 1d1ba01565057caf…</span></div><div class='src-body'><div class='src-line' id='src-oferta_A.txt-L1' data-file='oferta_A.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: A</span></div><div class='src-line' id='src-oferta_A.txt-L2' data-file='oferta_A.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-A-001</span></div><div class='src-line' id='src-oferta_A.txt-L3' data-file='oferta_A.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A.txt-L4' data-file='oferta_A.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A.txt-L5' data-file='oferta_A.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: USD 185.000</span></div><div class='src-line cited' id='src-oferta_A.txt-L6' data-file='oferta_A.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 21 dias</span></div><div class='src-line cited' id='src-oferta_A.txt-L7' data-file='oferta_A.txt' data-line='7'><span class='ln'>7</span><span class='lc'>Garantia: 12 meses</span></div></div></article><article class='card src-card' id='doc-oferta_A2.txt'><div class='src-head'><div><code class='file-title'>oferta_A2.txt</code> <span class='tag' style='color:#475467;background:#F2F4F7'>SHA-256 idéntico a A</span></div><span class='mono muted'>sha256: 1d1ba01565057caf…</span></div><div class='src-body'><div class='src-line' id='src-oferta_A2.txt-L1' data-file='oferta_A2.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: A</span></div><div class='src-line' id='src-oferta_A2.txt-L2' data-file='oferta_A2.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-A-001</span></div><div class='src-line' id='src-oferta_A2.txt-L3' data-file='oferta_A2.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A2.txt-L4' data-file='oferta_A2.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A2.txt-L5' data-file='oferta_A2.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: USD 185.000</span></div><div class='src-line cited' id='src-oferta_A2.txt-L6' data-file='oferta_A2.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 21 dias</span></div><div class='src-line cited' id='src-oferta_A2.txt-L7' data-file='oferta_A2.txt' data-line='7'><span class='ln'>7</span><span class='lc'>Garantia: 12 meses</span></div></div></article><article class='card src-card' id='doc-oferta_B.txt'><div class='src-head'><div><code class='file-title'>oferta_B.txt</code> <span class='tag' style='color:#A61D24;background:#FDF0F0'>Retenida · no comparable</span></div><span class='mono muted'>sha256: 0c096e3feeaa0bd0…</span></div><div class='src-body'><div class='src-line' id='src-oferta_B.txt-L1' data-file='oferta_B.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: B</span></div><div class='src-line' id='src-oferta_B.txt-L2' data-file='oferta_B.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-B-001</span></div><div class='src-line' id='src-oferta_B.txt-L3' data-file='oferta_B.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.500 kVA PRP</span></div><div class='src-line cited' id='src-oferta_B.txt-L4' data-file='oferta_B.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.500 kVA PRP</span></div><div class='src-line cited' id='src-oferta_B.txt-L5' data-file='oferta_B.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: USD 160.000</span></div><div class='src-line cited' id='src-oferta_B.txt-L6' data-file='oferta_B.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 14 dias</span></div></div></article><article class='card src-card' id='doc-oferta_C.txt'><div class='src-head'><div><code class='file-title'>oferta_C.txt</code> <span class='tag' style='color:#9A4D08;background:#FEF5E7'>Observada · faltan datos</span></div><span class='mono muted'>sha256: 763315f5bdcd1b78…</span></div><div class='src-body'><div class='src-line' id='src-oferta_C.txt-L1' data-file='oferta_C.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: C</span></div><div class='src-line' id='src-oferta_C.txt-L2' data-file='oferta_C.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-C-001</span></div><div class='src-line' id='src-oferta_C.txt-L3' data-file='oferta_C.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.250 kW COP</span></div><div class='src-line cited' id='src-oferta_C.txt-L4' data-file='oferta_C.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.250 kW COP</span></div><div class='src-line cited' id='src-oferta_C.txt-L5' data-file='oferta_C.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: EUR 170.000</span></div><div class='src-line cited' id='src-oferta_C.txt-L6' data-file='oferta_C.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 35 dias</span></div><div class='src-line cited' id='src-oferta_C.txt-L7' data-file='oferta_C.txt' data-line='7'><span class='ln'>7</span><span class='lc'>Garantia: garantia no indicada</span></div></div></article></div></section>
+
+ <section id="panel-json" class="panel">
+  <div class="card">
+   <div class="draft-head">
+    <div><h3>audit_log.json</h3><p class="muted">Salida estructurada e inmutable generada por el motor determinístico Python.</p></div>
+    <div class="btn-row">
+     <button class="btn" type="button" onclick="copyJson(this)">Copiar JSON</button>
+     <button class="btn primary" type="button" onclick="downloadJson()">Descargar JSON</button>
+    </div>
    </div>
-  </div>
-  <pre id="audit-json-view">{
+   <pre class="json-pre" id="audit-json-view">{
   &quot;rfq&quot;: {
     &quot;rfq_id&quot;: &quot;SOL-GEN-FICTICIO-001&quot;,
     &quot;title&quot;: &quot;Generador eléctrico de al menos 1.200 kW COP&quot;,
@@ -142,7 +285,7 @@ Saludos cordiales,
     &quot;send_emails_enabled&quot;: false
   },
   &quot;rules_version&quot;: &quot;2026.12.1&quot;,
-  &quot;generated_at_utc&quot;: &quot;2026-12-11T11:39:42+00:00&quot;,
+  &quot;generated_at_utc&quot;: &quot;2026-12-11T12:02:58+00:00&quot;,
   &quot;dry_run&quot;: false,
   &quot;extractor_mode&quot;: &quot;deterministic&quot;,
   &quot;total_quotes_received&quot;: 4,
@@ -483,8 +626,14 @@ Saludos cordiales,
   ],
   &quot;warnings&quot;: []
 }</pre>
- </div>
-</section>
+  </div>
+ </section>
+</main>
+
+<footer>
+ <div>Quote Evaluator · Motor determinístico en Python + Pydantic + Decimal · Sin credenciales ni datos reales</div>
+ <div><a href="https://github.com/berriosb/quote-evaluator" target="_blank" rel="noopener">Repositorio GitHub</a> · <a href="https://github.com/berriosb/quote-evaluator/blob/main/docs/DECISIONES.md" target="_blank" rel="noopener">Seguridad, Errores y Costos</a></div>
+</footer>
 
 <script id="audit-data" type="application/json">{
   "rfq": {
@@ -508,7 +657,7 @@ Saludos cordiales,
     "send_emails_enabled": false
   },
   "rules_version": "2026.12.1",
-  "generated_at_utc": "2026-12-11T11:39:42+00:00",
+  "generated_at_utc": "2026-12-11T12:02:58+00:00",
   "dry_run": false,
   "extractor_mode": "deterministic",
   "total_quotes_received": 4,
@@ -851,14 +1000,16 @@ Saludos cordiales,
 }</script>
 <script>
 const AUDIT = JSON.parse(document.getElementById('audit-data').textContent);
+
+function activateTab(tabName) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+}
+
 document.querySelectorAll('.tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
-  });
+  btn.addEventListener('click', () => activateTab(btn.dataset.tab));
 });
+
 document.querySelectorAll('.chip').forEach(chip => {
   chip.addEventListener('click', () => {
     document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -869,10 +1020,36 @@ document.querySelectorAll('.chip').forEach(chip => {
     });
   });
 });
+
+document.querySelectorAll('.row-click').forEach(tr => {
+  tr.addEventListener('click', () => jumpToAudit(tr.dataset.auditLabel));
+});
+
+document.querySelectorAll('.cite-btn').forEach(btn => {
+  btn.addEventListener('click', () => jumpToSource(btn.dataset.srcFile, btn.dataset.srcLine));
+});
+
+function jumpToAudit(label) {
+  activateTab('auditoria');
+  const el = document.getElementById('audit-' + label);
+  if (el) { el.open = true; el.scrollIntoView({behavior:'smooth', block:'center'}); }
+}
+
+function jumpToSource(file, line) {
+  activateTab('fuentes');
+  const el = document.getElementById('src-' + file + '-L' + line);
+  if (el) {
+    el.scrollIntoView({behavior:'smooth', block:'center'});
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1800);
+  }
+}
+
 function copyDraft(idx, btn) {
   const text = document.getElementById('draft-body-' + idx).textContent;
-  navigator.clipboard.writeText(text).then(() => { const old = btn.textContent; btn.textContent = 'Copiado'; setTimeout(() => btn.textContent = old, 1400); });
+  navigator.clipboard.writeText(text).then(() => { const old = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = old, 1400); });
 }
+
 function downloadEml(idx) {
   const dr = AUDIT.drafts[idx];
   const eml = [
@@ -890,9 +1067,11 @@ function downloadEml(idx) {
   a.download = 'consulta_proveedor_' + dr.quote_label + '.eml';
   a.click();
 }
+
 function copyJson(btn) {
-  navigator.clipboard.writeText(JSON.stringify(AUDIT, null, 2)).then(() => { const old = btn.textContent; btn.textContent = 'Copiado'; setTimeout(() => btn.textContent = old, 1400); });
+  navigator.clipboard.writeText(JSON.stringify(AUDIT, null, 2)).then(() => { const old = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = old, 1400); });
 }
+
 function downloadJson() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(AUDIT, null, 2)], {type: 'application/json'}));
@@ -900,4 +1079,4 @@ function downloadJson() {
   a.click();
 }
 </script>
-</main></body></html>
+</body></html>

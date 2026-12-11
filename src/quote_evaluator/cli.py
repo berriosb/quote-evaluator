@@ -49,7 +49,12 @@ def run_pipeline(
         pending_approvals=pending_approvals,
         warnings=warnings,
     )
-    written = {} if dry_run else write_outputs(result, output_dir)
+    source_texts = {
+        p.name: p.read_text(encoding="utf-8", errors="replace")
+        for p in sorted(quotes_dir.iterdir())
+        if p.is_file() and p.suffix.lower() in {".txt", ".md"}
+    }
+    written = {} if dry_run else write_outputs(result, output_dir, source_texts=source_texts)
     return result, written
 
 

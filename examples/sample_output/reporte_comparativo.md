@@ -6,7 +6,7 @@
 - **Tipo de cambio:** Tipo de cambio ficticio entregado en el enunciado (1 EUR = 1,10 USD).
 - **Cotizaciones recibidas / únicas:** 4 / 3
 - **Motor de reglas:** `v2026.12.1` · **Extracción:** `deterministic` (llamadas LLM: 0, caché: 0, costo: USD 0.000000)
-- **Generado (UTC):** 2026-12-11T11:39:42+00:00
+- **Generado (UTC):** 2026-12-11T12:02:58+00:00
 
 ## 1. Cuadro comparativo
 
@@ -14,8 +14,8 @@
 |:---:|:---:|:---|:---|:---|---:|---:|---:|:---|:---|
 | #1 | **A** | Elegible | 1.200 kW COP | 1.200 kW COP | USD 185.000 | USD 154,17 | 21 días | 12 meses | Completa |
 | — | **A2** | Duplicado | 1.200 kW COP | — | — | — | 21 días | 12 meses | Duplicado de A |
-| — | **B** | Retenida: potencia no comparable | 1.500 kVA PRP | No comparable | USD 160.000 | — | 14 días | No informada | Solicitar potencia COP en kW; Falta garantía (no informada) |
-| #2 | **C** | Observada: faltan datos | 1.250 kW COP | 1.250 kW COP | USD 187.000 (EUR 170.000 × 1,10) | USD 149,60 | 35 días | Declarada "no indicada" | Falta garantía (declarada "no indicada") |
+| — | **B** | Retenida · no comparable | 1.500 kVA PRP | No comparable | USD 160.000 | — | 14 días | No informada | Solicitar potencia COP en kW; Falta garantía (no informada) |
+| #2 | **C** | Observada · faltan datos | 1.250 kW COP | 1.250 kW COP | USD 187.000 (EUR 170.000 × 1,10) | USD 149,60 | 35 días | Declarada "no indicada" | Falta garantía (declarada "no indicada") |
 
 \* USD/kW COP es informativo (solo ofertas comparables); el ranking prioriza ofertas completas, luego menor precio total y menor plazo.
 
@@ -46,7 +46,7 @@
   - `delivery_days` ← `oferta_A2.txt:L6` «Plazo de entrega: 21 dias»
   - `warranty_months` ← `oferta_A2.txt:L7` «Garantia: 12 meses»
 
-### Oferta B — Retenida: potencia no comparable
+### Oferta B — Retenida · no comparable
 - **Decisión:** Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.
 - **Archivo:** `oferta_B.txt` · sha256 `0c096e3feeaa0bd0…`
 - **Reglas evaluadas:**
@@ -59,7 +59,7 @@
   - `price` ← `oferta_B.txt:L5` «Precio total: USD 160.000»
   - `delivery_days` ← `oferta_B.txt:L6` «Plazo de entrega: 14 dias»
 
-### Oferta C — Observada: faltan datos (rank #2)
+### Oferta C — Observada · faltan datos (rank #2)
 - **Decisión:** Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.
 - **Archivo:** `oferta_C.txt` · sha256 `763315f5bdcd1b78…`
 - **Reglas evaluadas:**

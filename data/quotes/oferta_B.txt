@@ -1,0 +1,6 @@
+Proveedor: B
+Cotizacion: COT-B-001
+Equipo: Grupo electrogeno diesel 1.500 kVA PRP
+Potencia nominal: 1.500 kVA PRP
+Precio total: USD 160.000
+Plazo de entrega: 14 dias

@@ -1,0 +1,5 @@
+﻿rank,oferta,proveedor,estado,potencia_reportada,potencia_comparable_kw_cop,precio_original,tasa_aplicada,precio_usd,usd_por_kw_cop,entrega_dias,garantia_meses,faltantes,duplicado_de,archivo,sha256
+1,A,Proveedor A,ELIGIBLE,1.200 kW COP,1200,USD 185.000,1.00,185000.00,154.17,21,12,,,oferta_A.txt,1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301
+,A2,Proveedor A,DUPLICATE,1.200 kW COP,,USD 185.000,,,,21,12,,A,oferta_A2.txt,1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301
+,B,Proveedor B,HOLD_TECHNICAL_AMBIGUITY,1.500 kVA PRP,,USD 160.000,1.00,160000.00,,14,,warranty_months:ABSENT,,oferta_B.txt,0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce
+2,C,Proveedor C,OBSERVED_MISSING_DATA,1.250 kW COP,1250,EUR 170.000,1.10,187000.00,149.60,35,,warranty_months:DECLARED_NOT_INDICATED,,oferta_C.txt,763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2

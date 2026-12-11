@@ -1,0 +1,7 @@
+Proveedor: A
+Cotizacion: COT-A-001
+Equipo: Grupo electrogeno diesel 1.200 kW COP
+Potencia nominal: 1.200 kW COP
+Precio total: USD 185.000
+Plazo de entrega: 21 dias
+Garantia: 12 meses

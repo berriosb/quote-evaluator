@@ -1,0 +1,7 @@
+Proveedor: C
+Cotizacion: COT-C-001
+Equipo: Grupo electrogeno diesel 1.250 kW COP
+Potencia nominal: 1.250 kW COP
+Precio total: EUR 170.000
+Plazo de entrega: 35 dias
+Garantia: garantia no indicada

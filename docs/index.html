@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quote Evaluator — SOL-GEN-FICTICIO-001</title>
+<style>
+ :root{--bg:#f8fafc;--card:#ffffff;--border:#e2e8f0;--ink:#0f172a;--muted:#64748b;--accent:#1d4ed8;--accent-bg:#eff6ff}
+ *{box-sizing:border-box}
+ body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+ main{max-width:1220px;margin:0 auto;padding:28px 20px 56px}
+ .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+ h1{margin:0 0 4px;font-size:24px;letter-spacing:-0.01em} h2{margin:22px 0 12px;font-size:17px} h3{margin:0 0 4px;font-size:15.5px}
+ .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd}
+ .muted{color:var(--muted);font-size:12.5px}
+ .summary{background:var(--accent-bg);border:1px solid #bfdbfe;border-radius:12px;padding:14px 18px;margin:14px 0 18px;line-height:1.55;font-size:14px}
+ .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:20px}
+ .meta div{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 14px;font-size:13.5px}
+ .tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:18px;flex-wrap:wrap}
+ .tab{appearance:none;background:none;border:none;border-bottom:2px solid transparent;padding:9px 14px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;border-radius:6px 6px 0 0}
+ .tab:hover{color:var(--ink);background:#f1f5f9}
+ .tab.active{color:var(--accent);border-bottom-color:var(--accent);background:#fff}
+ .panel{display:none} .panel.active{display:block}
+ .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+ .chip{appearance:none;border:1px solid var(--border);background:#fff;color:var(--ink);padding:4px 11px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer}
+ .chip.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+ .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+ table{width:100%;border-collapse:collapse;font-size:12.75px}
+ th,td{padding:9px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+ th{background:#f1f5f9;font-weight:600} .c{text-align:center} .r{text-align:right;white-space:nowrap}
+ .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+ .tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11.5px;font-weight:600}
+ .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+ .draft-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+ .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+ .btn{appearance:none;border:1px solid var(--border);background:#fff;color:var(--ink);padding:6px 11px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer}
+ .btn:hover{background:#f1f5f9} .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)} .btn.primary:hover{background:#1e40af}
+ .hitl-banner{background:#fefce8;border:1px solid #fde047;color:#854d0e;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+ summary{cursor:pointer;line-height:1.6} ul{margin:6px 0 10px;padding-left:20px} li{margin-bottom:5px;line-height:1.45}
+ pre{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;margin:8px 0 0;overflow-x:auto}
+ .card pre{font-family:inherit;font-size:13.5px}
+ #panel-json pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;max-height:580px;overflow:auto}
+ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
+</style></head>
+<body><main>
+<div class="topbar">
+ <div>
+  <h1>Evaluación de cotizaciones — SOL-GEN-FICTICIO-001</h1>
+  <div class="muted">Generador eléctrico de al menos 1.200 kW COP · reglas v2026.12.1 · generado 2026-12-11T11:39:42+00:00 (UTC)</div>
+ </div>
+ <span class="pill">Caso ficticio · Sin envío automático (HITL)</span>
+</div>
+
+<div class="summary"><b>Resumen ejecutivo:</b> La oferta A es la mejor opción completa y verificable hoy (USD 185.000, 21 días, garantía de 12 meses). La oferta C cumple la potencia (USD 187.000, 35 días), pero falta confirmar: garantía. La oferta B (1.500 kVA PRP, USD 160.000, 14 días) no es comparable hasta que el proveedor confirme la potencia en kW COP; si cumple el requisito, podría cambiar el ranking. La oferta A2 se excluyó por ser duplicado de A. La adjudicación final la decide una persona: este sistema no envía correos ni adjudica.</div>
+
+<div class="meta">
+ <div><b>Requisito técnico</b><br>≥ 1.200 kW COP</div>
+ <div><b>Tipo de cambio</b><br>1 EUR = 1,10 USD (ficticio)</div>
+ <div><b>Cotizaciones recibidas / únicas</b><br>4 / 3</div>
+ <div><b>Extracción y costo</b><br>deterministic · LLM: 0 (caché 0) · USD 0.000000</div>
+</div>
+
+<nav class="tabs" role="tablist">
+ <button class="tab active" type="button" data-tab="comparativo">1. Cuadro comparativo y gobernanza</button>
+ <button class="tab" type="button" data-tab="auditoria">2. Auditoría y citas a fuente (4)</button>
+ <button class="tab" type="button" data-tab="borradores">3. Borradores HITL sin enviar (2)</button>
+ <button class="tab" type="button" data-tab="json">4. Audit Log JSON</button>
+</nav>
+
+<section id="panel-comparativo" class="panel active">
+ <div class="filters">
+  <button class="chip active" type="button" data-filter="ALL">Todas (4)</button>
+  <button class="chip" type="button" data-filter="ELIGIBLE">Elegibles</button>
+  <button class="chip" type="button" data-filter="OBSERVED_MISSING_DATA">Observadas</button>
+  <button class="chip" type="button" data-filter="HOLD_TECHNICAL_AMBIGUITY">Retenidas (técnica)</button>
+  <button class="chip" type="button" data-filter="DUPLICATE">Duplicados</button>
+ </div>
+ <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Oferta</th><th>Estado</th><th>Potencia reportada</th><th>Comparable</th><th class="r">Precio (USD)</th><th class="r">USD/kW COP*</th><th class="r">Entrega</th><th>Garantía</th><th>Observaciones</th></tr></thead>
+ <tbody id="compare-tbody"><tr data-status='ELIGIBLE'><td class='c'><b>#1</b></td><td class='c'><b>A</b></td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Elegible</span></td><td>1.200 kW COP</td><td>1.200 kW COP</td><td class='r'><b>USD 185.000</b></td><td class='r'>USD 154,17</td><td class='r'>21 días</td><td>12 meses</td><td>Completa</td></tr><tr data-status='DUPLICATE'><td class='c'><b>—</b></td><td class='c'><b>A2</b></td><td><span class='badge' style='color:#475569;background:#e2e8f0'>Duplicado</span></td><td>1.200 kW COP</td><td>—</td><td class='r'><b>—</b></td><td class='r'>—</td><td class='r'>21 días</td><td>12 meses</td><td>Duplicado de A</td></tr><tr data-status='HOLD_TECHNICAL_AMBIGUITY'><td class='c'><b>—</b></td><td class='c'><b>B</b></td><td><span class='badge' style='color:#b91c1c;background:#fee2e2'>Retenida: potencia no comparable</span></td><td>1.500 kVA PRP</td><td>No comparable</td><td class='r'><b>USD 160.000</b></td><td class='r'>—</td><td class='r'>14 días</td><td>No informada</td><td>Solicitar potencia COP en kW; Falta garantía (no informada)</td></tr><tr data-status='OBSERVED_MISSING_DATA'><td class='c'><b>#2</b></td><td class='c'><b>C</b></td><td><span class='badge' style='color:#b45309;background:#fef3c7'>Observada: faltan datos</span></td><td>1.250 kW COP</td><td>1.250 kW COP</td><td class='r'><b>USD 187.000</b><br><small class='muted'>EUR 170.000 × 1,10</small></td><td class='r'>USD 149,60</td><td class='r'>35 días</td><td>Declarada &quot;no indicada&quot;</td><td>Falta garantía (declarada &quot;no indicada&quot;)</td></tr></tbody></table></div>
+ <p class="muted">* Informativo, solo para ofertas comparables. El ranking prioriza ofertas completas, luego menor precio total y menor plazo.</p>
+ <h2>Cola de gobernanza (estado <code>PENDING_HUMAN_APPROVAL</code>)</h2>
+ <div class="card"><ul><li><code>GOV-TEC-B</code> <span class='tag' style='color:#1d4ed8;background:#dbeafe'>Ingeniería</span> <span class='tag' style='color:#92400e;background:#fef3c7'>PENDING_HUMAN_APPROVAL</span> Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1.</li><li><code>GOV-COM-C</code> <span class='tag' style='color:#1d4ed8;background:#dbeafe'>Compras</span> <span class='tag' style='color:#92400e;background:#fef3c7'>PENDING_HUMAN_APPROVAL</span> Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación.</li><li><code>GOV-DEC-A</code> <span class='tag' style='color:#1d4ed8;background:#dbeafe'>Ingeniería y Compras</span> <span class='tag' style='color:#92400e;background:#fef3c7'>PENDING_HUMAN_APPROVAL</span> Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas.</li></ul></div>
+ 
+</section>
+
+<section id="panel-auditoria" class="panel">
+ <h2>Registro de decisiones, reglas versionadas y trazabilidad línea a línea</h2>
+ <details class='card' open><summary><b>Oferta A</b> <span class='badge' style='color:#15803d;background:#dcfce7'>Elegible</span> — Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.</summary><p class='muted'>Archivo <code>oferta_A.txt</code> · sha256 <code>1d1ba01565057caf…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Oferta única verificada (sha256=1d1ba0156505).</li><li><code>R-CMP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Todos los campos requeridos están presentes.</li><li><code>R-CUR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> USD 185.000 × 1,00 = USD 185.000.</li><li><code>R-PWR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> 1.200 ≥ 1.200 kW COP.</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_A.txt:L4</code> «Potencia nominal: 1.200 kW COP»</li><li><code>price</code> ← <code>oferta_A.txt:L5</code> «Precio total: USD 185.000»</li><li><code>delivery_days</code> ← <code>oferta_A.txt:L6</code> «Plazo de entrega: 21 dias»</li><li><code>warranty_months</code> ← <code>oferta_A.txt:L7</code> «Garantia: 12 meses»</li></ul></details><details class='card' open><summary><b>Oferta A2</b> <span class='badge' style='color:#475569;background:#e2e8f0'>Duplicado</span> — Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.</summary><p class='muted'>Archivo <code>oferta_A2.txt</code> · sha256 <code>1d1ba01565057caf…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#991b1b;background:#fee2e2'>FAIL</span> Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_A2.txt:L4</code> «Potencia nominal: 1.200 kW COP»</li><li><code>price</code> ← <code>oferta_A2.txt:L5</code> «Precio total: USD 185.000»</li><li><code>delivery_days</code> ← <code>oferta_A2.txt:L6</code> «Plazo de entrega: 21 dias»</li><li><code>warranty_months</code> ← <code>oferta_A2.txt:L7</code> «Garantia: 12 meses»</li></ul></details><details class='card' open><summary><b>Oferta B</b> <span class='badge' style='color:#b91c1c;background:#fee2e2'>Retenida: potencia no comparable</span> — Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.</summary><p class='muted'>Archivo <code>oferta_B.txt</code> · sha256 <code>0c096e3feeaa0bd0…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Oferta única verificada (sha256=0c096e3feeaa).</li><li><code>R-CMP-001</code> <span class='tag' style='color:#b45309;background:#fef3c7'>WARN</span> Faltantes detectados: garantía (ABSENT).</li><li><code>R-CUR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> USD 160.000 × 1,00 = USD 160.000.</li><li><code>R-PWR-001</code> <span class='tag' style='color:#b91c1c;background:#fee2e2'>HOLD</span> No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_B.txt:L4</code> «Potencia nominal: 1.500 kVA PRP»</li><li><code>price</code> ← <code>oferta_B.txt:L5</code> «Precio total: USD 160.000»</li><li><code>delivery_days</code> ← <code>oferta_B.txt:L6</code> «Plazo de entrega: 14 dias»</li></ul></details><details class='card' open><summary><b>Oferta C</b> <span class='badge' style='color:#b45309;background:#fef3c7'>Observada: faltan datos</span> — Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.</summary><p class='muted'>Archivo <code>oferta_C.txt</code> · sha256 <code>763315f5bdcd1b78…</code></p><b>Reglas evaluadas</b><ul><li><code>R-DUP-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> Oferta única verificada (sha256=763315f5bdcd).</li><li><code>R-CMP-001</code> <span class='tag' style='color:#b45309;background:#fef3c7'>WARN</span> Faltantes detectados: garantía (DECLARED_NOT_INDICATED).</li><li><code>R-CUR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> EUR 170.000 × 1,10 = USD 187.000.</li><li><code>R-PWR-001</code> <span class='tag' style='color:#15803d;background:#dcfce7'>PASS</span> 1.250 ≥ 1.200 kW COP.</li></ul><b>Fuente de cada dato</b><ul><li><code>power</code> ← <code>oferta_C.txt:L4</code> «Potencia nominal: 1.250 kW COP»</li><li><code>price</code> ← <code>oferta_C.txt:L5</code> «Precio total: EUR 170.000»</li><li><code>delivery_days</code> ← <code>oferta_C.txt:L6</code> «Plazo de entrega: 35 dias»</li><li><code>faltante:warranty_months</code> ← <code>oferta_C.txt:L7</code> «Garantia: garantia no indicada»</li></ul></details>
+</section>
+
+<section id="panel-borradores" class="panel">
+ <div class="hitl-banner"><b>Control Human-in-the-Loop activo:</b> ningún correo fue enviado ni existe cliente SMTP. Cada proveedor recibe un borrador aislado sin precios ni nombres de competidores.</div>
+ <div class='card'><div class='draft-head'><div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001</h3><p class='muted'>Para: <b>Proveedor B</b> · Estado: <b>DRAFT_NOT_SENT</b> · envío automático: <b>deshabilitado</b></p></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(0, this)'>Copiar texto</button><button class='btn primary' type='button' onclick='downloadEml(0)'>Descargar .eml</button></div></div><pre id='draft-body-0'>Estimado equipo de Proveedor B:
+
+Gracias por su cotización COT-B-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:
+
+1. Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?
+2. La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?
+
+Quedamos atentos a su respuesta.
+
+Saludos cordiales,
+[Nombre del responsable]
+[Cargo] | Ingeniería y Compras</pre></div><div class='card'><div class='draft-head'><div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001</h3><p class='muted'>Para: <b>Proveedor C</b> · Estado: <b>DRAFT_NOT_SENT</b> · envío automático: <b>deshabilitado</b></p></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(1, this)'>Copiar texto</button><button class='btn primary' type='button' onclick='downloadEml(1)'>Descargar .eml</button></div></div><pre id='draft-body-1'>Estimado equipo de Proveedor C:
+
+Gracias por su cotización COT-C-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:
+
+1. La cotización señala la garantía como &quot;no indicada&quot;. ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?
+
+Quedamos atentos a su respuesta.
+
+Saludos cordiales,
+[Nombre del responsable]
+[Cargo] | Ingeniería y Compras</pre></div>
+</section>
+
+<section id="panel-json" class="panel">
+ <div class="card">
+  <div class="draft-head">
+   <div><h3>audit_log.json</h3><p class="muted">Salida estructurada y auditable generada por el motor Python.</p></div>
+   <div class="btn-row">
+    <button class="btn" type="button" onclick="copyJson(this)">Copiar JSON</button>
+    <button class="btn primary" type="button" onclick="downloadJson()">Descargar JSON</button>
+   </div>
+  </div>
+  <pre id="audit-json-view">{
+  &quot;rfq&quot;: {
+    &quot;rfq_id&quot;: &quot;SOL-GEN-FICTICIO-001&quot;,
+    &quot;title&quot;: &quot;Generador eléctrico de al menos 1.200 kW COP&quot;,
+    &quot;required_power_value&quot;: &quot;1200&quot;,
+    &quot;required_power_unit&quot;: &quot;kW&quot;,
+    &quot;required_power_regime&quot;: &quot;COP&quot;,
+    &quot;target_currency&quot;: &quot;USD&quot;,
+    &quot;exchange_rates_to_usd&quot;: {
+      &quot;USD&quot;: &quot;1.00&quot;,
+      &quot;EUR&quot;: &quot;1.10&quot;
+    },
+    &quot;exchange_rate_note&quot;: &quot;Tipo de cambio ficticio entregado en el enunciado (1 EUR = 1,10 USD).&quot;,
+    &quot;required_fields&quot;: [
+      &quot;power&quot;,
+      &quot;price&quot;,
+      &quot;delivery_days&quot;,
+      &quot;warranty_months&quot;
+    ],
+    &quot;send_emails_enabled&quot;: false
+  },
+  &quot;rules_version&quot;: &quot;2026.12.1&quot;,
+  &quot;generated_at_utc&quot;: &quot;2026-12-11T11:39:42+00:00&quot;,
+  &quot;dry_run&quot;: false,
+  &quot;extractor_mode&quot;: &quot;deterministic&quot;,
+  &quot;total_quotes_received&quot;: 4,
+  &quot;unique_quotes_evaluated&quot;: 3,
+  &quot;llm_calls_made&quot;: 0,
+  &quot;llm_cache_hits&quot;: 0,
+  &quot;estimated_total_llm_cost_usd&quot;: &quot;0.000000&quot;,
+  &quot;recommendation&quot;: &quot;La oferta A es la mejor opción completa y verificable hoy (USD 185.000, 21 días, garantía de 12 meses). La oferta C cumple la potencia (USD 187.000, 35 días), pero falta confirmar: garantía. La oferta B (1.500 kVA PRP, USD 160.000, 14 días) no es comparable hasta que el proveedor confirme la potencia en kW COP; si cumple el requisito, podría cambiar el ranking. La oferta A2 se excluyó por ser duplicado de A. La adjudicación final la decide una persona: este sistema no envía correos ni adjudica.&quot;,
+  &quot;decisions&quot;: [
+    {
+      &quot;quote_label&quot;: &quot;A&quot;,
+      &quot;supplier_name&quot;: &quot;Proveedor A&quot;,
+      &quot;quote_code&quot;: &quot;COT-A-001&quot;,
+      &quot;source_file&quot;: &quot;oferta_A.txt&quot;,
+      &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;,
+      &quot;content_fingerprint&quot;: &quot;6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95&quot;,
+      &quot;status&quot;: &quot;ELIGIBLE&quot;,
+      &quot;rank&quot;: 1,
+      &quot;comparable_power_kw_cop&quot;: &quot;1200&quot;,
+      &quot;reported_power_display&quot;: &quot;1.200 kW COP&quot;,
+      &quot;normalized_price_usd&quot;: &quot;185000.00&quot;,
+      &quot;usd_per_kw_cop&quot;: &quot;154.17&quot;,
+      &quot;original_price_display&quot;: &quot;USD 185.000&quot;,
+      &quot;exchange_rate_applied&quot;: &quot;1.00&quot;,
+      &quot;delivery_days&quot;: 21,
+      &quot;warranty_months&quot;: 12,
+      &quot;missing&quot;: [],
+      &quot;duplicate_of&quot;: null,
+      &quot;duplicate_type&quot;: null,
+      &quot;rule_checks&quot;: [
+        {
+          &quot;rule_id&quot;: &quot;R-DUP-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;Oferta única verificada (sha256=1d1ba0156505).&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-CMP-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;Todos los campos requeridos están presentes.&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-CUR-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;USD 185.000 × 1,00 = USD 185.000.&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-PWR-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;1.200 ≥ 1.200 kW COP.&quot;
+        }
+      ],
+      &quot;rationale&quot;: &quot;Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.&quot;,
+      &quot;source_citations&quot;: {
+        &quot;power&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A.txt&quot;,
+          &quot;line_number&quot;: 4,
+          &quot;raw_excerpt&quot;: &quot;Potencia nominal: 1.200 kW COP&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        },
+        &quot;price&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A.txt&quot;,
+          &quot;line_number&quot;: 5,
+          &quot;raw_excerpt&quot;: &quot;Precio total: USD 185.000&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        },
+        &quot;delivery_days&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A.txt&quot;,
+          &quot;line_number&quot;: 6,
+          &quot;raw_excerpt&quot;: &quot;Plazo de entrega: 21 dias&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        },
+        &quot;warranty_months&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A.txt&quot;,
+          &quot;line_number&quot;: 7,
+          &quot;raw_excerpt&quot;: &quot;Garantia: 12 meses&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        }
+      }
+    },
+    {
+      &quot;quote_label&quot;: &quot;A2&quot;,
+      &quot;supplier_name&quot;: &quot;Proveedor A&quot;,
+      &quot;quote_code&quot;: &quot;COT-A-001&quot;,
+      &quot;source_file&quot;: &quot;oferta_A2.txt&quot;,
+      &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;,
+      &quot;content_fingerprint&quot;: &quot;6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95&quot;,
+      &quot;status&quot;: &quot;DUPLICATE&quot;,
+      &quot;rank&quot;: null,
+      &quot;comparable_power_kw_cop&quot;: null,
+      &quot;reported_power_display&quot;: &quot;1.200 kW COP&quot;,
+      &quot;normalized_price_usd&quot;: null,
+      &quot;usd_per_kw_cop&quot;: null,
+      &quot;original_price_display&quot;: &quot;USD 185.000&quot;,
+      &quot;exchange_rate_applied&quot;: null,
+      &quot;delivery_days&quot;: 21,
+      &quot;warranty_months&quot;: 12,
+      &quot;missing&quot;: [],
+      &quot;duplicate_of&quot;: &quot;A&quot;,
+      &quot;duplicate_type&quot;: &quot;EXACT_DOCUMENT&quot;,
+      &quot;rule_checks&quot;: [
+        {
+          &quot;rule_id&quot;: &quot;R-DUP-001&quot;,
+          &quot;outcome&quot;: &quot;FAIL&quot;,
+          &quot;detail&quot;: &quot;Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).&quot;
+        }
+      ],
+      &quot;rationale&quot;: &quot;Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.&quot;,
+      &quot;source_citations&quot;: {
+        &quot;power&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A2.txt&quot;,
+          &quot;line_number&quot;: 4,
+          &quot;raw_excerpt&quot;: &quot;Potencia nominal: 1.200 kW COP&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        },
+        &quot;price&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A2.txt&quot;,
+          &quot;line_number&quot;: 5,
+          &quot;raw_excerpt&quot;: &quot;Precio total: USD 185.000&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        },
+        &quot;delivery_days&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A2.txt&quot;,
+          &quot;line_number&quot;: 6,
+          &quot;raw_excerpt&quot;: &quot;Plazo de entrega: 21 dias&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        },
+        &quot;warranty_months&quot;: {
+          &quot;file_name&quot;: &quot;oferta_A2.txt&quot;,
+          &quot;line_number&quot;: 7,
+          &quot;raw_excerpt&quot;: &quot;Garantia: 12 meses&quot;,
+          &quot;document_sha256&quot;: &quot;1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301&quot;
+        }
+      }
+    },
+    {
+      &quot;quote_label&quot;: &quot;B&quot;,
+      &quot;supplier_name&quot;: &quot;Proveedor B&quot;,
+      &quot;quote_code&quot;: &quot;COT-B-001&quot;,
+      &quot;source_file&quot;: &quot;oferta_B.txt&quot;,
+      &quot;document_sha256&quot;: &quot;0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce&quot;,
+      &quot;content_fingerprint&quot;: &quot;0a2478282bd40b377ca472f874d871ef9be927f25a5c30030b60898e668caf64&quot;,
+      &quot;status&quot;: &quot;HOLD_TECHNICAL_AMBIGUITY&quot;,
+      &quot;rank&quot;: null,
+      &quot;comparable_power_kw_cop&quot;: null,
+      &quot;reported_power_display&quot;: &quot;1.500 kVA PRP&quot;,
+      &quot;normalized_price_usd&quot;: &quot;160000.00&quot;,
+      &quot;usd_per_kw_cop&quot;: null,
+      &quot;original_price_display&quot;: &quot;USD 160.000&quot;,
+      &quot;exchange_rate_applied&quot;: &quot;1.00&quot;,
+      &quot;delivery_days&quot;: 14,
+      &quot;warranty_months&quot;: null,
+      &quot;missing&quot;: [
+        {
+          &quot;field&quot;: &quot;warranty_months&quot;,
+          &quot;kind&quot;: &quot;ABSENT&quot;,
+          &quot;reason&quot;: &quot;El documento oferta_B.txt no contiene información de garantía.&quot;,
+          &quot;source&quot;: null
+        }
+      ],
+      &quot;duplicate_of&quot;: null,
+      &quot;duplicate_type&quot;: null,
+      &quot;rule_checks&quot;: [
+        {
+          &quot;rule_id&quot;: &quot;R-DUP-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;Oferta única verificada (sha256=0c096e3feeaa).&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-CMP-001&quot;,
+          &quot;outcome&quot;: &quot;WARN&quot;,
+          &quot;detail&quot;: &quot;Faltantes detectados: garantía (ABSENT).&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-CUR-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;USD 160.000 × 1,00 = USD 160.000.&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-PWR-001&quot;,
+          &quot;outcome&quot;: &quot;HOLD&quot;,
+          &quot;detail&quot;: &quot;No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).&quot;
+        }
+      ],
+      &quot;rationale&quot;: &quot;Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.&quot;,
+      &quot;source_citations&quot;: {
+        &quot;power&quot;: {
+          &quot;file_name&quot;: &quot;oferta_B.txt&quot;,
+          &quot;line_number&quot;: 4,
+          &quot;raw_excerpt&quot;: &quot;Potencia nominal: 1.500 kVA PRP&quot;,
+          &quot;document_sha256&quot;: &quot;0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce&quot;
+        },
+        &quot;price&quot;: {
+          &quot;file_name&quot;: &quot;oferta_B.txt&quot;,
+          &quot;line_number&quot;: 5,
+          &quot;raw_excerpt&quot;: &quot;Precio total: USD 160.000&quot;,
+          &quot;document_sha256&quot;: &quot;0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce&quot;
+        },
+        &quot;delivery_days&quot;: {
+          &quot;file_name&quot;: &quot;oferta_B.txt&quot;,
+          &quot;line_number&quot;: 6,
+          &quot;raw_excerpt&quot;: &quot;Plazo de entrega: 14 dias&quot;,
+          &quot;document_sha256&quot;: &quot;0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce&quot;
+        }
+      }
+    },
+    {
+      &quot;quote_label&quot;: &quot;C&quot;,
+      &quot;supplier_name&quot;: &quot;Proveedor C&quot;,
+      &quot;quote_code&quot;: &quot;COT-C-001&quot;,
+      &quot;source_file&quot;: &quot;oferta_C.txt&quot;,
+      &quot;document_sha256&quot;: &quot;763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2&quot;,
+      &quot;content_fingerprint&quot;: &quot;a4d8910a59219bb9c253c89311d567b75e8f05c47b0ee6e254c1af7d476824eb&quot;,
+      &quot;status&quot;: &quot;OBSERVED_MISSING_DATA&quot;,
+      &quot;rank&quot;: 2,
+      &quot;comparable_power_kw_cop&quot;: &quot;1250&quot;,
+      &quot;reported_power_display&quot;: &quot;1.250 kW COP&quot;,
+      &quot;normalized_price_usd&quot;: &quot;187000.00&quot;,
+      &quot;usd_per_kw_cop&quot;: &quot;149.60&quot;,
+      &quot;original_price_display&quot;: &quot;EUR 170.000&quot;,
+      &quot;exchange_rate_applied&quot;: &quot;1.10&quot;,
+      &quot;delivery_days&quot;: 35,
+      &quot;warranty_months&quot;: null,
+      &quot;missing&quot;: [
+        {
+          &quot;field&quot;: &quot;warranty_months&quot;,
+          &quot;kind&quot;: &quot;DECLARED_NOT_INDICATED&quot;,
+          &quot;reason&quot;: &quot;El proveedor declara el dato como no indicado (línea 7).&quot;,
+          &quot;source&quot;: {
+            &quot;file_name&quot;: &quot;oferta_C.txt&quot;,
+            &quot;line_number&quot;: 7,
+            &quot;raw_excerpt&quot;: &quot;Garantia: garantia no indicada&quot;,
+            &quot;document_sha256&quot;: &quot;763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2&quot;
+          }
+        }
+      ],
+      &quot;duplicate_of&quot;: null,
+      &quot;duplicate_type&quot;: null,
+      &quot;rule_checks&quot;: [
+        {
+          &quot;rule_id&quot;: &quot;R-DUP-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;Oferta única verificada (sha256=763315f5bdcd).&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-CMP-001&quot;,
+          &quot;outcome&quot;: &quot;WARN&quot;,
+          &quot;detail&quot;: &quot;Faltantes detectados: garantía (DECLARED_NOT_INDICATED).&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-CUR-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;EUR 170.000 × 1,10 = USD 187.000.&quot;
+        },
+        {
+          &quot;rule_id&quot;: &quot;R-PWR-001&quot;,
+          &quot;outcome&quot;: &quot;PASS&quot;,
+          &quot;detail&quot;: &quot;1.250 ≥ 1.200 kW COP.&quot;
+        }
+      ],
+      &quot;rationale&quot;: &quot;Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.&quot;,
+      &quot;source_citations&quot;: {
+        &quot;power&quot;: {
+          &quot;file_name&quot;: &quot;oferta_C.txt&quot;,
+          &quot;line_number&quot;: 4,
+          &quot;raw_excerpt&quot;: &quot;Potencia nominal: 1.250 kW COP&quot;,
+          &quot;document_sha256&quot;: &quot;763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2&quot;
+        },
+        &quot;price&quot;: {
+          &quot;file_name&quot;: &quot;oferta_C.txt&quot;,
+          &quot;line_number&quot;: 5,
+          &quot;raw_excerpt&quot;: &quot;Precio total: EUR 170.000&quot;,
+          &quot;document_sha256&quot;: &quot;763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2&quot;
+        },
+        &quot;delivery_days&quot;: {
+          &quot;file_name&quot;: &quot;oferta_C.txt&quot;,
+          &quot;line_number&quot;: 6,
+          &quot;raw_excerpt&quot;: &quot;Plazo de entrega: 35 dias&quot;,
+          &quot;document_sha256&quot;: &quot;763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2&quot;
+        },
+        &quot;faltante:warranty_months&quot;: {
+          &quot;file_name&quot;: &quot;oferta_C.txt&quot;,
+          &quot;line_number&quot;: 7,
+          &quot;raw_excerpt&quot;: &quot;Garantia: garantia no indicada&quot;,
+          &quot;document_sha256&quot;: &quot;763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2&quot;
+        }
+      }
+    }
+  ],
+  &quot;drafts&quot;: [
+    {
+      &quot;draft_id&quot;: &quot;BORRADOR-SOL-GEN-FICTICIO-001-B&quot;,
+      &quot;supplier_name&quot;: &quot;Proveedor B&quot;,
+      &quot;quote_label&quot;: &quot;B&quot;,
+      &quot;subject&quot;: &quot;SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001&quot;,
+      &quot;body&quot;: &quot;Estimado equipo de Proveedor B:\n\nGracias por su cotización COT-B-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?\n2. La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras&quot;,
+      &quot;requested_clarifications&quot;: [
+        &quot;Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?&quot;,
+        &quot;La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?&quot;
+      ],
+      &quot;send_allowed&quot;: false,
+      &quot;status&quot;: &quot;DRAFT_NOT_SENT&quot;
+    },
+    {
+      &quot;draft_id&quot;: &quot;BORRADOR-SOL-GEN-FICTICIO-001-C&quot;,
+      &quot;supplier_name&quot;: &quot;Proveedor C&quot;,
+      &quot;quote_label&quot;: &quot;C&quot;,
+      &quot;subject&quot;: &quot;SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001&quot;,
+      &quot;body&quot;: &quot;Estimado equipo de Proveedor C:\n\nGracias por su cotización COT-C-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. La cotización señala la garantía como \&quot;no indicada\&quot;. ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras&quot;,
+      &quot;requested_clarifications&quot;: [
+        &quot;La cotización señala la garantía como \&quot;no indicada\&quot;. ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?&quot;
+      ],
+      &quot;send_allowed&quot;: false,
+      &quot;status&quot;: &quot;DRAFT_NOT_SENT&quot;
+    }
+  ],
+  &quot;pending_approvals&quot;: [
+    {
+      &quot;action_id&quot;: &quot;GOV-TEC-B&quot;,
+      &quot;quote_label&quot;: &quot;B&quot;,
+      &quot;owner_role&quot;: &quot;Ingeniería&quot;,
+      &quot;status&quot;: &quot;PENDING_HUMAN_APPROVAL&quot;,
+      &quot;summary&quot;: &quot;Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1.&quot;
+    },
+    {
+      &quot;action_id&quot;: &quot;GOV-COM-C&quot;,
+      &quot;quote_label&quot;: &quot;C&quot;,
+      &quot;owner_role&quot;: &quot;Compras&quot;,
+      &quot;status&quot;: &quot;PENDING_HUMAN_APPROVAL&quot;,
+      &quot;summary&quot;: &quot;Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación.&quot;
+    },
+    {
+      &quot;action_id&quot;: &quot;GOV-DEC-A&quot;,
+      &quot;quote_label&quot;: &quot;A&quot;,
+      &quot;owner_role&quot;: &quot;Ingeniería y Compras&quot;,
+      &quot;status&quot;: &quot;PENDING_HUMAN_APPROVAL&quot;,
+      &quot;summary&quot;: &quot;Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas.&quot;
+    }
+  ],
+  &quot;warnings&quot;: []
+}</pre>
+ </div>
+</section>
+
+<script id="audit-data" type="application/json">{
+  "rfq": {
+    "rfq_id": "SOL-GEN-FICTICIO-001",
+    "title": "Generador eléctrico de al menos 1.200 kW COP",
+    "required_power_value": "1200",
+    "required_power_unit": "kW",
+    "required_power_regime": "COP",
+    "target_currency": "USD",
+    "exchange_rates_to_usd": {
+      "USD": "1.00",
+      "EUR": "1.10"
+    },
+    "exchange_rate_note": "Tipo de cambio ficticio entregado en el enunciado (1 EUR = 1,10 USD).",
+    "required_fields": [
+      "power",
+      "price",
+      "delivery_days",
+      "warranty_months"
+    ],
+    "send_emails_enabled": false
+  },
+  "rules_version": "2026.12.1",
+  "generated_at_utc": "2026-12-11T11:39:42+00:00",
+  "dry_run": false,
+  "extractor_mode": "deterministic",
+  "total_quotes_received": 4,
+  "unique_quotes_evaluated": 3,
+  "llm_calls_made": 0,
+  "llm_cache_hits": 0,
+  "estimated_total_llm_cost_usd": "0.000000",
+  "recommendation": "La oferta A es la mejor opción completa y verificable hoy (USD 185.000, 21 días, garantía de 12 meses). La oferta C cumple la potencia (USD 187.000, 35 días), pero falta confirmar: garantía. La oferta B (1.500 kVA PRP, USD 160.000, 14 días) no es comparable hasta que el proveedor confirme la potencia en kW COP; si cumple el requisito, podría cambiar el ranking. La oferta A2 se excluyó por ser duplicado de A. La adjudicación final la decide una persona: este sistema no envía correos ni adjudica.",
+  "decisions": [
+    {
+      "quote_label": "A",
+      "supplier_name": "Proveedor A",
+      "quote_code": "COT-A-001",
+      "source_file": "oferta_A.txt",
+      "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301",
+      "content_fingerprint": "6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95",
+      "status": "ELIGIBLE",
+      "rank": 1,
+      "comparable_power_kw_cop": "1200",
+      "reported_power_display": "1.200 kW COP",
+      "normalized_price_usd": "185000.00",
+      "usd_per_kw_cop": "154.17",
+      "original_price_display": "USD 185.000",
+      "exchange_rate_applied": "1.00",
+      "delivery_days": 21,
+      "warranty_months": 12,
+      "missing": [],
+      "duplicate_of": null,
+      "duplicate_type": null,
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "PASS",
+          "detail": "Oferta única verificada (sha256=1d1ba0156505)."
+        },
+        {
+          "rule_id": "R-CMP-001",
+          "outcome": "PASS",
+          "detail": "Todos los campos requeridos están presentes."
+        },
+        {
+          "rule_id": "R-CUR-001",
+          "outcome": "PASS",
+          "detail": "USD 185.000 × 1,00 = USD 185.000."
+        },
+        {
+          "rule_id": "R-PWR-001",
+          "outcome": "PASS",
+          "detail": "1.200 ≥ 1.200 kW COP."
+        }
+      ],
+      "rationale": "Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_A.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.200 kW COP",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "price": {
+          "file_name": "oferta_A.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: USD 185.000",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "delivery_days": {
+          "file_name": "oferta_A.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 21 dias",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "warranty_months": {
+          "file_name": "oferta_A.txt",
+          "line_number": 7,
+          "raw_excerpt": "Garantia: 12 meses",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        }
+      }
+    },
+    {
+      "quote_label": "A2",
+      "supplier_name": "Proveedor A",
+      "quote_code": "COT-A-001",
+      "source_file": "oferta_A2.txt",
+      "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301",
+      "content_fingerprint": "6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95",
+      "status": "DUPLICATE",
+      "rank": null,
+      "comparable_power_kw_cop": null,
+      "reported_power_display": "1.200 kW COP",
+      "normalized_price_usd": null,
+      "usd_per_kw_cop": null,
+      "original_price_display": "USD 185.000",
+      "exchange_rate_applied": null,
+      "delivery_days": 21,
+      "warranty_months": 12,
+      "missing": [],
+      "duplicate_of": "A",
+      "duplicate_type": "EXACT_DOCUMENT",
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "FAIL",
+          "detail": "Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505)."
+        }
+      ],
+      "rationale": "Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.200 kW COP",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "price": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: USD 185.000",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "delivery_days": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 21 dias",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "warranty_months": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 7,
+          "raw_excerpt": "Garantia: 12 meses",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        }
+      }
+    },
+    {
+      "quote_label": "B",
+      "supplier_name": "Proveedor B",
+      "quote_code": "COT-B-001",
+      "source_file": "oferta_B.txt",
+      "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce",
+      "content_fingerprint": "0a2478282bd40b377ca472f874d871ef9be927f25a5c30030b60898e668caf64",
+      "status": "HOLD_TECHNICAL_AMBIGUITY",
+      "rank": null,
+      "comparable_power_kw_cop": null,
+      "reported_power_display": "1.500 kVA PRP",
+      "normalized_price_usd": "160000.00",
+      "usd_per_kw_cop": null,
+      "original_price_display": "USD 160.000",
+      "exchange_rate_applied": "1.00",
+      "delivery_days": 14,
+      "warranty_months": null,
+      "missing": [
+        {
+          "field": "warranty_months",
+          "kind": "ABSENT",
+          "reason": "El documento oferta_B.txt no contiene información de garantía.",
+          "source": null
+        }
+      ],
+      "duplicate_of": null,
+      "duplicate_type": null,
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "PASS",
+          "detail": "Oferta única verificada (sha256=0c096e3feeaa)."
+        },
+        {
+          "rule_id": "R-CMP-001",
+          "outcome": "WARN",
+          "detail": "Faltantes detectados: garantía (ABSENT)."
+        },
+        {
+          "rule_id": "R-CUR-001",
+          "outcome": "PASS",
+          "detail": "USD 160.000 × 1,00 = USD 160.000."
+        },
+        {
+          "rule_id": "R-PWR-001",
+          "outcome": "HOLD",
+          "detail": "No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante)."
+        }
+      ],
+      "rationale": "Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_B.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.500 kVA PRP",
+          "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce"
+        },
+        "price": {
+          "file_name": "oferta_B.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: USD 160.000",
+          "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce"
+        },
+        "delivery_days": {
+          "file_name": "oferta_B.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 14 dias",
+          "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce"
+        }
+      }
+    },
+    {
+      "quote_label": "C",
+      "supplier_name": "Proveedor C",
+      "quote_code": "COT-C-001",
+      "source_file": "oferta_C.txt",
+      "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2",
+      "content_fingerprint": "a4d8910a59219bb9c253c89311d567b75e8f05c47b0ee6e254c1af7d476824eb",
+      "status": "OBSERVED_MISSING_DATA",
+      "rank": 2,
+      "comparable_power_kw_cop": "1250",
+      "reported_power_display": "1.250 kW COP",
+      "normalized_price_usd": "187000.00",
+      "usd_per_kw_cop": "149.60",
+      "original_price_display": "EUR 170.000",
+      "exchange_rate_applied": "1.10",
+      "delivery_days": 35,
+      "warranty_months": null,
+      "missing": [
+        {
+          "field": "warranty_months",
+          "kind": "DECLARED_NOT_INDICATED",
+          "reason": "El proveedor declara el dato como no indicado (línea 7).",
+          "source": {
+            "file_name": "oferta_C.txt",
+            "line_number": 7,
+            "raw_excerpt": "Garantia: garantia no indicada",
+            "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+          }
+        }
+      ],
+      "duplicate_of": null,
+      "duplicate_type": null,
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "PASS",
+          "detail": "Oferta única verificada (sha256=763315f5bdcd)."
+        },
+        {
+          "rule_id": "R-CMP-001",
+          "outcome": "WARN",
+          "detail": "Faltantes detectados: garantía (DECLARED_NOT_INDICATED)."
+        },
+        {
+          "rule_id": "R-CUR-001",
+          "outcome": "PASS",
+          "detail": "EUR 170.000 × 1,10 = USD 187.000."
+        },
+        {
+          "rule_id": "R-PWR-001",
+          "outcome": "PASS",
+          "detail": "1.250 ≥ 1.200 kW COP."
+        }
+      ],
+      "rationale": "Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_C.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.250 kW COP",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        },
+        "price": {
+          "file_name": "oferta_C.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: EUR 170.000",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        },
+        "delivery_days": {
+          "file_name": "oferta_C.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 35 dias",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        },
+        "faltante:warranty_months": {
+          "file_name": "oferta_C.txt",
+          "line_number": 7,
+          "raw_excerpt": "Garantia: garantia no indicada",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        }
+      }
+    }
+  ],
+  "drafts": [
+    {
+      "draft_id": "BORRADOR-SOL-GEN-FICTICIO-001-B",
+      "supplier_name": "Proveedor B",
+      "quote_label": "B",
+      "subject": "SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001",
+      "body": "Estimado equipo de Proveedor B:\n\nGracias por su cotización COT-B-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?\n2. La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras",
+      "requested_clarifications": [
+        "Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?",
+        "La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?"
+      ],
+      "send_allowed": false,
+      "status": "DRAFT_NOT_SENT"
+    },
+    {
+      "draft_id": "BORRADOR-SOL-GEN-FICTICIO-001-C",
+      "supplier_name": "Proveedor C",
+      "quote_label": "C",
+      "subject": "SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001",
+      "body": "Estimado equipo de Proveedor C:\n\nGracias por su cotización COT-C-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. La cotización señala la garantía como \"no indicada\". ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras",
+      "requested_clarifications": [
+        "La cotización señala la garantía como \"no indicada\". ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?"
+      ],
+      "send_allowed": false,
+      "status": "DRAFT_NOT_SENT"
+    }
+  ],
+  "pending_approvals": [
+    {
+      "action_id": "GOV-TEC-B",
+      "quote_label": "B",
+      "owner_role": "Ingeniería",
+      "status": "PENDING_HUMAN_APPROVAL",
+      "summary": "Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1."
+    },
+    {
+      "action_id": "GOV-COM-C",
+      "quote_label": "C",
+      "owner_role": "Compras",
+      "status": "PENDING_HUMAN_APPROVAL",
+      "summary": "Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación."
+    },
+    {
+      "action_id": "GOV-DEC-A",
+      "quote_label": "A",
+      "owner_role": "Ingeniería y Compras",
+      "status": "PENDING_HUMAN_APPROVAL",
+      "summary": "Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas."
+    }
+  ],
+  "warnings": []
+}</script>
+<script>
+const AUDIT = JSON.parse(document.getElementById('audit-data').textContent);
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+  });
+});
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    const f = chip.dataset.filter;
+    document.querySelectorAll('#compare-tbody tr').forEach(tr => {
+      tr.style.display = (f === 'ALL' || tr.dataset.status === f) ? '' : 'none';
+    });
+  });
+});
+function copyDraft(idx, btn) {
+  const text = document.getElementById('draft-body-' + idx).textContent;
+  navigator.clipboard.writeText(text).then(() => { const old = btn.textContent; btn.textContent = 'Copiado'; setTimeout(() => btn.textContent = old, 1400); });
+}
+function downloadEml(idx) {
+  const dr = AUDIT.drafts[idx];
+  const eml = [
+    'Subject: ' + dr.subject,
+    'To: [completar destinatario del proveedor]',
+    'X-Unsent: 1',
+    'X-Draft-Status: DRAFT_NOT_SENT - requiere aprobacion humana',
+    'Content-Type: text/plain; charset="utf-8"',
+    'MIME-Version: 1.0',
+    '',
+    dr.body
+  ].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([eml], {type: 'message/rfc822'}));
+  a.download = 'consulta_proveedor_' + dr.quote_label + '.eml';
+  a.click();
+}
+function copyJson(btn) {
+  navigator.clipboard.writeText(JSON.stringify(AUDIT, null, 2)).then(() => { const old = btn.textContent; btn.textContent = 'Copiado'; setTimeout(() => btn.textContent = old, 1400); });
+}
+function downloadJson() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(AUDIT, null, 2)], {type: 'application/json'}));
+  a.download = 'audit_log.json';
+  a.click();
+}
+</script>
+</main></body></html>

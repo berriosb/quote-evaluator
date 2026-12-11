@@ -1,0 +1,15 @@
+{
+  "rfq_id": "SOL-GEN-FICTICIO-001",
+  "title": "Generador eléctrico de al menos 1.200 kW COP",
+  "required_power_value": "1200",
+  "required_power_unit": "kW",
+  "required_power_regime": "COP",
+  "target_currency": "USD",
+  "exchange_rates_to_usd": {
+    "USD": "1.00",
+    "EUR": "1.10"
+  },
+  "exchange_rate_note": "Tipo de cambio ficticio entregado en el enunciado (1 EUR = 1,10 USD).",
+  "required_fields": ["power", "price", "delivery_days", "warranty_months"],
+  "send_emails_enabled": false
+}

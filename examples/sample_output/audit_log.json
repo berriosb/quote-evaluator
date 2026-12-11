@@ -1,0 +1,363 @@
+{
+  "rfq": {
+    "rfq_id": "SOL-GEN-FICTICIO-001",
+    "title": "Generador eléctrico de al menos 1.200 kW COP",
+    "required_power_value": "1200",
+    "required_power_unit": "kW",
+    "required_power_regime": "COP",
+    "target_currency": "USD",
+    "exchange_rates_to_usd": {
+      "USD": "1.00",
+      "EUR": "1.10"
+    },
+    "exchange_rate_note": "Tipo de cambio ficticio entregado en el enunciado (1 EUR = 1,10 USD).",
+    "required_fields": [
+      "power",
+      "price",
+      "delivery_days",
+      "warranty_months"
+    ],
+    "send_emails_enabled": false
+  },
+  "rules_version": "2026.12.1",
+  "generated_at_utc": "2026-12-11T11:39:42+00:00",
+  "dry_run": false,
+  "extractor_mode": "deterministic",
+  "total_quotes_received": 4,
+  "unique_quotes_evaluated": 3,
+  "llm_calls_made": 0,
+  "llm_cache_hits": 0,
+  "estimated_total_llm_cost_usd": "0.000000",
+  "recommendation": "La oferta A es la mejor opción completa y verificable hoy (USD 185.000, 21 días, garantía de 12 meses). La oferta C cumple la potencia (USD 187.000, 35 días), pero falta confirmar: garantía. La oferta B (1.500 kVA PRP, USD 160.000, 14 días) no es comparable hasta que el proveedor confirme la potencia en kW COP; si cumple el requisito, podría cambiar el ranking. La oferta A2 se excluyó por ser duplicado de A. La adjudicación final la decide una persona: este sistema no envía correos ni adjudica.",
+  "decisions": [
+    {
+      "quote_label": "A",
+      "supplier_name": "Proveedor A",
+      "quote_code": "COT-A-001",
+      "source_file": "oferta_A.txt",
+      "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301",
+      "content_fingerprint": "6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95",
+      "status": "ELIGIBLE",
+      "rank": 1,
+      "comparable_power_kw_cop": "1200",
+      "reported_power_display": "1.200 kW COP",
+      "normalized_price_usd": "185000.00",
+      "usd_per_kw_cop": "154.17",
+      "original_price_display": "USD 185.000",
+      "exchange_rate_applied": "1.00",
+      "delivery_days": 21,
+      "warranty_months": 12,
+      "missing": [],
+      "duplicate_of": null,
+      "duplicate_type": null,
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "PASS",
+          "detail": "Oferta única verificada (sha256=1d1ba0156505)."
+        },
+        {
+          "rule_id": "R-CMP-001",
+          "outcome": "PASS",
+          "detail": "Todos los campos requeridos están presentes."
+        },
+        {
+          "rule_id": "R-CUR-001",
+          "outcome": "PASS",
+          "detail": "USD 185.000 × 1,00 = USD 185.000."
+        },
+        {
+          "rule_id": "R-PWR-001",
+          "outcome": "PASS",
+          "detail": "1.200 ≥ 1.200 kW COP."
+        }
+      ],
+      "rationale": "Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_A.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.200 kW COP",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "price": {
+          "file_name": "oferta_A.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: USD 185.000",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "delivery_days": {
+          "file_name": "oferta_A.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 21 dias",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "warranty_months": {
+          "file_name": "oferta_A.txt",
+          "line_number": 7,
+          "raw_excerpt": "Garantia: 12 meses",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        }
+      }
+    },
+    {
+      "quote_label": "A2",
+      "supplier_name": "Proveedor A",
+      "quote_code": "COT-A-001",
+      "source_file": "oferta_A2.txt",
+      "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301",
+      "content_fingerprint": "6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95",
+      "status": "DUPLICATE",
+      "rank": null,
+      "comparable_power_kw_cop": null,
+      "reported_power_display": "1.200 kW COP",
+      "normalized_price_usd": null,
+      "usd_per_kw_cop": null,
+      "original_price_display": "USD 185.000",
+      "exchange_rate_applied": null,
+      "delivery_days": 21,
+      "warranty_months": 12,
+      "missing": [],
+      "duplicate_of": "A",
+      "duplicate_type": "EXACT_DOCUMENT",
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "FAIL",
+          "detail": "Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505)."
+        }
+      ],
+      "rationale": "Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.200 kW COP",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "price": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: USD 185.000",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "delivery_days": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 21 dias",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        },
+        "warranty_months": {
+          "file_name": "oferta_A2.txt",
+          "line_number": 7,
+          "raw_excerpt": "Garantia: 12 meses",
+          "document_sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301"
+        }
+      }
+    },
+    {
+      "quote_label": "B",
+      "supplier_name": "Proveedor B",
+      "quote_code": "COT-B-001",
+      "source_file": "oferta_B.txt",
+      "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce",
+      "content_fingerprint": "0a2478282bd40b377ca472f874d871ef9be927f25a5c30030b60898e668caf64",
+      "status": "HOLD_TECHNICAL_AMBIGUITY",
+      "rank": null,
+      "comparable_power_kw_cop": null,
+      "reported_power_display": "1.500 kVA PRP",
+      "normalized_price_usd": "160000.00",
+      "usd_per_kw_cop": null,
+      "original_price_display": "USD 160.000",
+      "exchange_rate_applied": "1.00",
+      "delivery_days": 14,
+      "warranty_months": null,
+      "missing": [
+        {
+          "field": "warranty_months",
+          "kind": "ABSENT",
+          "reason": "El documento oferta_B.txt no contiene información de garantía.",
+          "source": null
+        }
+      ],
+      "duplicate_of": null,
+      "duplicate_type": null,
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "PASS",
+          "detail": "Oferta única verificada (sha256=0c096e3feeaa)."
+        },
+        {
+          "rule_id": "R-CMP-001",
+          "outcome": "WARN",
+          "detail": "Faltantes detectados: garantía (ABSENT)."
+        },
+        {
+          "rule_id": "R-CUR-001",
+          "outcome": "PASS",
+          "detail": "USD 160.000 × 1,00 = USD 160.000."
+        },
+        {
+          "rule_id": "R-PWR-001",
+          "outcome": "HOLD",
+          "detail": "No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante)."
+        }
+      ],
+      "rationale": "Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_B.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.500 kVA PRP",
+          "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce"
+        },
+        "price": {
+          "file_name": "oferta_B.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: USD 160.000",
+          "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce"
+        },
+        "delivery_days": {
+          "file_name": "oferta_B.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 14 dias",
+          "document_sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce"
+        }
+      }
+    },
+    {
+      "quote_label": "C",
+      "supplier_name": "Proveedor C",
+      "quote_code": "COT-C-001",
+      "source_file": "oferta_C.txt",
+      "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2",
+      "content_fingerprint": "a4d8910a59219bb9c253c89311d567b75e8f05c47b0ee6e254c1af7d476824eb",
+      "status": "OBSERVED_MISSING_DATA",
+      "rank": 2,
+      "comparable_power_kw_cop": "1250",
+      "reported_power_display": "1.250 kW COP",
+      "normalized_price_usd": "187000.00",
+      "usd_per_kw_cop": "149.60",
+      "original_price_display": "EUR 170.000",
+      "exchange_rate_applied": "1.10",
+      "delivery_days": 35,
+      "warranty_months": null,
+      "missing": [
+        {
+          "field": "warranty_months",
+          "kind": "DECLARED_NOT_INDICATED",
+          "reason": "El proveedor declara el dato como no indicado (línea 7).",
+          "source": {
+            "file_name": "oferta_C.txt",
+            "line_number": 7,
+            "raw_excerpt": "Garantia: garantia no indicada",
+            "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+          }
+        }
+      ],
+      "duplicate_of": null,
+      "duplicate_type": null,
+      "rule_checks": [
+        {
+          "rule_id": "R-DUP-001",
+          "outcome": "PASS",
+          "detail": "Oferta única verificada (sha256=763315f5bdcd)."
+        },
+        {
+          "rule_id": "R-CMP-001",
+          "outcome": "WARN",
+          "detail": "Faltantes detectados: garantía (DECLARED_NOT_INDICATED)."
+        },
+        {
+          "rule_id": "R-CUR-001",
+          "outcome": "PASS",
+          "detail": "EUR 170.000 × 1,10 = USD 187.000."
+        },
+        {
+          "rule_id": "R-PWR-001",
+          "outcome": "PASS",
+          "detail": "1.250 ≥ 1.200 kW COP."
+        }
+      ],
+      "rationale": "Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.",
+      "source_citations": {
+        "power": {
+          "file_name": "oferta_C.txt",
+          "line_number": 4,
+          "raw_excerpt": "Potencia nominal: 1.250 kW COP",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        },
+        "price": {
+          "file_name": "oferta_C.txt",
+          "line_number": 5,
+          "raw_excerpt": "Precio total: EUR 170.000",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        },
+        "delivery_days": {
+          "file_name": "oferta_C.txt",
+          "line_number": 6,
+          "raw_excerpt": "Plazo de entrega: 35 dias",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        },
+        "faltante:warranty_months": {
+          "file_name": "oferta_C.txt",
+          "line_number": 7,
+          "raw_excerpt": "Garantia: garantia no indicada",
+          "document_sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2"
+        }
+      }
+    }
+  ],
+  "drafts": [
+    {
+      "draft_id": "BORRADOR-SOL-GEN-FICTICIO-001-B",
+      "supplier_name": "Proveedor B",
+      "quote_label": "B",
+      "subject": "SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001",
+      "body": "Estimado equipo de Proveedor B:\n\nGracias por su cotización COT-B-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?\n2. La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras",
+      "requested_clarifications": [
+        "Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?",
+        "La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?"
+      ],
+      "send_allowed": false,
+      "status": "DRAFT_NOT_SENT"
+    },
+    {
+      "draft_id": "BORRADOR-SOL-GEN-FICTICIO-001-C",
+      "supplier_name": "Proveedor C",
+      "quote_label": "C",
+      "subject": "SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001",
+      "body": "Estimado equipo de Proveedor C:\n\nGracias por su cotización COT-C-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. La cotización señala la garantía como \"no indicada\". ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras",
+      "requested_clarifications": [
+        "La cotización señala la garantía como \"no indicada\". ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?"
+      ],
+      "send_allowed": false,
+      "status": "DRAFT_NOT_SENT"
+    }
+  ],
+  "pending_approvals": [
+    {
+      "action_id": "GOV-TEC-B",
+      "quote_label": "B",
+      "owner_role": "Ingeniería",
+      "status": "PENDING_HUMAN_APPROVAL",
+      "summary": "Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1."
+    },
+    {
+      "action_id": "GOV-COM-C",
+      "quote_label": "C",
+      "owner_role": "Compras",
+      "status": "PENDING_HUMAN_APPROVAL",
+      "summary": "Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación."
+    },
+    {
+      "action_id": "GOV-DEC-A",
+      "quote_label": "A",
+      "owner_role": "Ingeniería y Compras",
+      "status": "PENDING_HUMAN_APPROVAL",
+      "summary": "Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas."
+    }
+  ],
+  "warnings": []
+}

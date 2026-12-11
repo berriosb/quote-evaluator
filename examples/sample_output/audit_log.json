@@ -20,7 +20,7 @@
     "send_emails_enabled": false
   },
   "rules_version": "2026.12.1",
-  "generated_at_utc": "2026-12-11T12:02:58+00:00",
+  "generated_at_utc": "2026-12-11T13:35:04+00:00",
   "dry_run": false,
   "extractor_mode": "deterministic",
   "total_quotes_received": 4,

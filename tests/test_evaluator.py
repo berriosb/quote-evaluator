@@ -355,3 +355,35 @@ def test_zero_or_negative_power_or_price_rejected_by_model():
     with pytest.raises(ValidationError):
         PriceSpec(amount=Decimal("-100"), currency="USD")
 
+
+def test_html_report_has_no_hardcoded_fixture_claims_on_custom_rfq(tmp_path):
+    qdir = tmp_path / "quotes"
+    qdir.mkdir()
+    (qdir / "oferta_N1.txt").write_text(QUOTE_OK.format(sup="Norte", p="1.300 kW COP", price="USD 210.000"), encoding="utf-8")
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    cfg["rfq_id"] = "RFQ-REAL-2026-99"
+    cfg["exchange_rate_note"] = "Tasa Banco Central oficial"
+    cfg_path = tmp_path / "rfq.json"
+    cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+    _, written = run_pipeline(qdir, cfg_path, tmp_path / "out")
+    html_out = written["report_html"].read_text(encoding="utf-8")
+    assert "1.500 kVA PRP" not in html_out
+    assert "A2 coincide" not in html_out
+    assert "Caso demostrativo ficticio" not in html_out
+    assert "Tasa Banco Central oficial" in html_out
+
+
+def test_html_report_sorts_by_decision_priority_and_exposes_aria_controls(case):
+    _, written, _ = case
+    html_out = written["report_html"].read_text(encoding="utf-8")
+    # Decision priority order in comparison table: #1 A -> #2 C -> Hold B -> Duplicate A2
+    pos_a = html_out.index("data-offer='A'")
+    pos_c = html_out.index("data-offer='C'")
+    pos_b = html_out.index("data-offer='B'")
+    pos_a2 = html_out.index("data-offer='A2'")
+    assert pos_a < pos_c < pos_b < pos_a2
+    assert 'role="tablist"' in html_out and 'role="tab"' in html_out and 'role="tabpanel"' in html_out
+    assert "class='offer-btn'" in html_out
+
+

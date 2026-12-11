@@ -1,0 +1,700 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T13:29:30Z",
+  "title": "Design System: Quote Evaluator",
+  "extensions": {
+    "provenance": {
+      "world": "Plano Unifilar (Substation Schematic)",
+      "direction": "IEC Power-Grid Diagrammatic Graphics",
+      "candidate": "4 of 7",
+      "seed": "seed:845b563114a206d8",
+      "sourceArtifact": "src/quote_evaluator/reporter.py",
+      "publishedSurface": "docs/index.html"
+    },
+    "colorMeta": {
+      "electrical-cobalt": {
+        "role": "primary",
+        "displayName": "Electrical Cobalt",
+        "canonical": "#1B56D6",
+        "cssVar": "--action",
+        "description": "Acento interactivo exclusivo para botones primarios, pestaña activa, filtro activo, riel de selección de fila (3px), enlaces accionables, chips de cita y foco de teclado (6.27:1 sobre blanco).",
+        "tonalRamp": [
+          "oklch(18% 0.086 262.8)",
+          "oklch(28% 0.140 262.8)",
+          "oklch(39% 0.185 262.8)",
+          "oklch(51% 0.206 262.8)",
+          "oklch(63% 0.198 262.8)",
+          "oklch(75% 0.161 262.8)",
+          "oklch(86% 0.099 262.8)",
+          "oklch(95% 0.045 262.8)"
+        ]
+      },
+      "electrical-cobalt-deep": {
+        "role": "primary",
+        "displayName": "Electrical Cobalt Deep",
+        "canonical": "#1443AD",
+        "cssVar": "--action-hover",
+        "description": "Estado hover de botones primarios (.btn.primary, .m-inspect-btn) y enlaces accionables (.link-btn).",
+        "tonalRamp": [
+          "oklch(18% 0.074 263.0)",
+          "oklch(28% 0.120 263.0)",
+          "oklch(39% 0.159 263.0)",
+          "oklch(51% 0.177 263.0)",
+          "oklch(63% 0.170 263.0)",
+          "oklch(75% 0.138 263.0)",
+          "oklch(86% 0.085 263.0)",
+          "oklch(95% 0.039 263.0)"
+        ]
+      },
+      "electrical-cobalt-wash": {
+        "role": "primary",
+        "displayName": "Electrical Cobalt Wash",
+        "canonical": "#EBF2FF",
+        "cssVar": "--action-soft",
+        "description": "Lavado suave de fila seleccionada (.cmp-row.selected), tarjeta móvil seleccionada y chips de salto a cita (.cite-btn, contraste 5.58:1 con #1B56D6).",
+        "tonalRamp": [
+          "oklch(18% 0.019 263.0)",
+          "oklch(28% 0.031 263.0)",
+          "oklch(39% 0.041 263.0)",
+          "oklch(51% 0.046 263.0)",
+          "oklch(63% 0.044 263.0)",
+          "oklch(75% 0.036 263.0)",
+          "oklch(86% 0.022 263.0)",
+          "oklch(95% 0.010 263.0)"
+        ]
+      },
+      "cobalt-selection": {
+        "role": "primary",
+        "displayName": "Cobalt Selection",
+        "canonical": "#DBEAFE",
+        "description": "Fondo de selección de texto (::selection sobre tinta #0F172A) y estado hover de .cite-btn.",
+        "tonalRamp": [
+          "oklch(18% 0.032 255.6)",
+          "oklch(28% 0.052 255.6)",
+          "oklch(39% 0.068 255.6)",
+          "oklch(51% 0.076 255.6)",
+          "oklch(63% 0.073 255.6)",
+          "oklch(75% 0.059 255.6)",
+          "oklch(86% 0.036 255.6)",
+          "oklch(95% 0.017 255.6)"
+        ]
+      },
+      "substation-navy": {
+        "role": "secondary",
+        "displayName": "Substation Navy",
+        "canonical": "#102338",
+        "cssVar": "--header-bg",
+        "description": "Barra estructural superior fija (.top-bar con borde inferior #0B1929) y placa del favicon SVG (15.21:1 con #F8FAFC).",
+        "tonalRamp": [
+          "oklch(18% 0.020 252.3)",
+          "oklch(28% 0.032 252.3)",
+          "oklch(39% 0.043 252.3)",
+          "oklch(51% 0.047 252.3)",
+          "oklch(63% 0.045 252.3)",
+          "oklch(75% 0.037 252.3)",
+          "oklch(86% 0.023 252.3)",
+          "oklch(95% 0.010 252.3)"
+        ]
+      },
+      "header-slate-muted": {
+        "role": "secondary",
+        "displayName": "Header Slate Muted",
+        "canonical": "#B8CBE0",
+        "cssVar": "--header-muted",
+        "description": "Metadatos técnicos del encabezado y pestañas de vista inactivas sobre #102338 (9.59:1).",
+        "tonalRamp": [
+          "oklch(18% 0.015 250.9)",
+          "oklch(28% 0.025 250.9)",
+          "oklch(39% 0.032 250.9)",
+          "oklch(51% 0.036 250.9)",
+          "oklch(63% 0.035 250.9)",
+          "oklch(75% 0.028 250.9)",
+          "oklch(86% 0.017 250.9)",
+          "oklch(95% 0.008 250.9)"
+        ]
+      },
+      "substation-sky": {
+        "role": "secondary",
+        "displayName": "Substation Sky",
+        "canonical": "#7DD3FC",
+        "description": "Trazo del emblema esquemático de interruptor unifilar (.brand-mark) en la barra superior oscura (9.55:1).",
+        "tonalRamp": [
+          "oklch(18% 0.043 230.3)",
+          "oklch(28% 0.069 230.3)",
+          "oklch(39% 0.091 230.3)",
+          "oklch(51% 0.101 230.3)",
+          "oklch(63% 0.097 230.3)",
+          "oklch(75% 0.079 230.3)",
+          "oklch(86% 0.049 230.3)",
+          "oklch(95% 0.022 230.3)"
+        ]
+      },
+      "breaker-emerald": {
+        "role": "tertiary",
+        "displayName": "Breaker Emerald",
+        "canonical": "#0B6B53",
+        "cssVar": "--ok",
+        "description": "Tinta de estado adjudicable (Elegible), reglas aprobadas (Cumple) y números de línea citados (5.80:1 sobre #E6F6F1).",
+        "tonalRamp": [
+          "oklch(18% 0.038 169.8)",
+          "oklch(28% 0.061 169.8)",
+          "oklch(39% 0.081 169.8)",
+          "oklch(51% 0.090 169.8)",
+          "oklch(63% 0.087 169.8)",
+          "oklch(75% 0.070 169.8)",
+          "oklch(86% 0.043 169.8)",
+          "oklch(95% 0.020 169.8)"
+        ]
+      },
+      "breaker-emerald-wash": {
+        "role": "tertiary",
+        "displayName": "Breaker Emerald Wash",
+        "canonical": "#E6F6F1",
+        "cssVar": "--ok-bg",
+        "description": "Fondo de etiqueta Elegible, celda de regla aprobada y líneas citadas (.src-line.cited).",
+        "tonalRamp": [
+          "oklch(18% 0.018 175.3)",
+          "oklch(28% 0.029 175.3)",
+          "oklch(39% 0.039 175.3)",
+          "oklch(51% 0.043 175.3)",
+          "oklch(63% 0.042 175.3)",
+          "oklch(75% 0.034 175.3)",
+          "oklch(86% 0.021 175.3)",
+          "oklch(95% 0.010 175.3)"
+        ]
+      },
+      "clarification-indigo": {
+        "role": "tertiary",
+        "displayName": "Clarification Indigo",
+        "canonical": "#312E81",
+        "cssVar": "--hold",
+        "description": "Tinta de retención técnica ISO 8528-1 (En aclaración), reglas retenidas y cifra de ahorro en juego (10.22:1 sobre #EEF2FF).",
+        "tonalRamp": [
+          "oklch(18% 0.057 278.7)",
+          "oklch(28% 0.092 278.7)",
+          "oklch(39% 0.122 278.7)",
+          "oklch(51% 0.135 278.7)",
+          "oklch(63% 0.130 278.7)",
+          "oklch(75% 0.106 278.7)",
+          "oklch(86% 0.065 278.7)",
+          "oklch(95% 0.030 278.7)"
+        ]
+      },
+      "clarification-indigo-wash": {
+        "role": "tertiary",
+        "displayName": "Clarification Indigo Wash",
+        "canonical": "#EEF2FF",
+        "cssVar": "--hold-bg",
+        "description": "Fondo de etiqueta En aclaración y celda de regla retenida.",
+        "tonalRamp": [
+          "oklch(18% 0.018 272.3)",
+          "oklch(28% 0.029 272.3)",
+          "oklch(39% 0.039 272.3)",
+          "oklch(51% 0.043 272.3)",
+          "oklch(63% 0.041 272.3)",
+          "oklch(75% 0.034 272.3)",
+          "oklch(86% 0.021 272.3)",
+          "oklch(95% 0.009 272.3)"
+        ]
+      },
+      "missing-amber": {
+        "role": "tertiary",
+        "displayName": "Missing Amber",
+        "canonical": "#92400E",
+        "cssVar": "--warn",
+        "description": "Tinta de ofertas observadas por faltantes, avisos HITL obligatorios, alertas y contador de acciones pendientes (6.37:1 sobre #FEF3C7).",
+        "tonalRamp": [
+          "oklch(18% 0.052 46.2)",
+          "oklch(28% 0.085 46.2)",
+          "oklch(39% 0.112 46.2)",
+          "oklch(51% 0.125 46.2)",
+          "oklch(63% 0.120 46.2)",
+          "oklch(75% 0.097 46.2)",
+          "oklch(86% 0.060 46.2)",
+          "oklch(95% 0.027 46.2)"
+        ]
+      },
+      "missing-amber-wash": {
+        "role": "tertiary",
+        "displayName": "Missing Amber Wash",
+        "canonical": "#FEF3C7",
+        "cssVar": "--warn-bg",
+        "description": "Fondo de etiqueta Observada, aviso HITL, panel de advertencias y línea fuente enfocada (.src-line.focused).",
+        "tonalRamp": [
+          "oklch(18% 0.059 95.6)",
+          "oklch(28% 0.095 95.6)",
+          "oklch(39% 0.125 95.6)",
+          "oklch(51% 0.139 95.6)",
+          "oklch(63% 0.134 95.6)",
+          "oklch(75% 0.109 95.6)",
+          "oklch(86% 0.067 95.6)",
+          "oklch(95% 0.031 95.6)"
+        ]
+      },
+      "fault-crimson": {
+        "role": "tertiary",
+        "displayName": "Fault Crimson",
+        "canonical": "#991B1B",
+        "cssVar": "--err",
+        "description": "Tinta reservada estrictamente para ofertas rechazadas bajo especificación, bloqueadas por error y reglas fallidas (6.80:1 sobre #FEE2E2).",
+        "tonalRamp": [
+          "oklch(18% 0.068 26.9)",
+          "oklch(28% 0.110 26.9)",
+          "oklch(39% 0.145 26.9)",
+          "oklch(51% 0.161 26.9)",
+          "oklch(63% 0.155 26.9)",
+          "oklch(75% 0.126 26.9)",
+          "oklch(86% 0.077 26.9)",
+          "oklch(95% 0.035 26.9)"
+        ]
+      },
+      "fault-crimson-wash": {
+        "role": "tertiary",
+        "displayName": "Fault Crimson Wash",
+        "canonical": "#FEE2E2",
+        "cssVar": "--err-bg",
+        "description": "Fondo de etiquetas Rechazada / Bloqueada y celdas de regla fallida.",
+        "tonalRamp": [
+          "oklch(18% 0.031 17.7)",
+          "oklch(28% 0.050 17.7)",
+          "oklch(39% 0.067 17.7)",
+          "oklch(51% 0.074 17.7)",
+          "oklch(63% 0.071 17.7)",
+          "oklch(75% 0.058 17.7)",
+          "oklch(86% 0.036 17.7)",
+          "oklch(95% 0.016 17.7)"
+        ]
+      },
+      "retired-slate": {
+        "role": "tertiary",
+        "displayName": "Retired Slate",
+        "canonical": "#475569",
+        "cssVar": "--dup",
+        "description": "Tinta neutra de etiquetas de duplicado exacto SHA-256 (6.92:1 sobre #F1F5F9).",
+        "tonalRamp": [
+          "oklch(18% 0.016 257.3)",
+          "oklch(28% 0.025 257.3)",
+          "oklch(39% 0.034 257.3)",
+          "oklch(51% 0.037 257.3)",
+          "oklch(63% 0.036 257.3)",
+          "oklch(75% 0.029 257.3)",
+          "oklch(86% 0.018 257.3)",
+          "oklch(95% 0.008 257.3)"
+        ]
+      },
+      "mineral-slate-ground": {
+        "role": "neutral",
+        "displayName": "Mineral Slate Ground",
+        "canonical": "#EEF2F6",
+        "cssVar": "--ground",
+        "description": "Lienzo principal frío de la mesa de trabajo debajo de los paneles blancos.",
+        "tonalRamp": [
+          "oklch(18% 0.007 247.9)",
+          "oklch(28% 0.011 247.9)",
+          "oklch(39% 0.015 247.9)",
+          "oklch(51% 0.017 247.9)",
+          "oklch(63% 0.016 247.9)",
+          "oklch(75% 0.013 247.9)",
+          "oklch(86% 0.008 247.9)",
+          "oklch(95% 0.004 247.9)"
+        ]
+      },
+      "drafting-white": {
+        "role": "neutral",
+        "displayName": "Drafting White",
+        "canonical": "#FFFFFF",
+        "cssVar": "--surface",
+        "description": "Superficie primaria de trabajo para paneles, KPI tiles, tabla comparativa, inspector e inputs.",
+        "tonalRamp": [
+          "oklch(18% 0 0)",
+          "oklch(28% 0 0)",
+          "oklch(39% 0 0)",
+          "oklch(51% 0 0)",
+          "oklch(63% 0 0)",
+          "oklch(75% 0 0)",
+          "oklch(86% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "chalk-panel": {
+        "role": "neutral",
+        "displayName": "Chalk Panel",
+        "canonical": "#F8FAFC",
+        "cssVar": "--surface-2 / --header-fg",
+        "description": "Superficie secundaria para encabezados de tabla, cabecera del inspector, vista previa de borradores y tinta clara en la barra superior oscura.",
+        "tonalRamp": [
+          "oklch(18% 0.002 247.9)",
+          "oklch(28% 0.003 247.9)",
+          "oklch(39% 0.004 247.9)",
+          "oklch(51% 0.004 247.9)",
+          "oklch(63% 0.004 247.9)",
+          "oklch(75% 0.003 247.9)",
+          "oklch(86% 0.002 247.9)",
+          "oklch(95% 0.001 247.9)"
+        ]
+      },
+      "panel-recess": {
+        "role": "neutral",
+        "displayName": "Panel Recess",
+        "canonical": "#F1F5F9",
+        "cssVar": "--surface-3 / --dup-bg",
+        "description": "Superficie empotrada para placas de ranking no líderes, etiquetas de rol, hover de botones secundarios y fondo de etiqueta duplicada.",
+        "tonalRamp": [
+          "oklch(18% 0.007 247.9)",
+          "oklch(28% 0.011 247.9)",
+          "oklch(39% 0.015 247.9)",
+          "oklch(51% 0.016 247.9)",
+          "oklch(63% 0.016 247.9)",
+          "oklch(75% 0.013 247.9)",
+          "oklch(86% 0.008 247.9)",
+          "oklch(95% 0.004 247.9)"
+        ]
+      },
+      "duplicate-ash": {
+        "role": "neutral",
+        "displayName": "Duplicate Ash",
+        "canonical": "#F4F6F9",
+        "description": "Fondo de filas y tarjetas móviles retiradas por duplicado SHA-256 (.is-dup) junto a filter: grayscale(1).",
+        "tonalRamp": [
+          "oklch(18% 0.002 258.3)",
+          "oklch(28% 0.003 258.3)",
+          "oklch(39% 0.004 258.3)",
+          "oklch(51% 0.004 258.3)",
+          "oklch(63% 0.004 258.3)",
+          "oklch(75% 0.004 258.3)",
+          "oklch(86% 0.002 258.3)",
+          "oklch(95% 0.001 258.3)"
+        ]
+      },
+      "hairline-slate": {
+        "role": "neutral",
+        "displayName": "Hairline Slate",
+        "canonical": "#CBD5E1",
+        "cssVar": "--border",
+        "description": "Filetes estructurales de 1px en paneles, encabezados de tabla, botones, inputs y borde superior del pie de página.",
+        "tonalRamp": [
+          "oklch(18% 0.008 252.9)",
+          "oklch(28% 0.013 252.9)",
+          "oklch(39% 0.018 252.9)",
+          "oklch(51% 0.020 252.9)",
+          "oklch(63% 0.019 252.9)",
+          "oklch(75% 0.015 252.9)",
+          "oklch(86% 0.009 252.9)",
+          "oklch(95% 0.004 252.9)"
+        ]
+      },
+      "rule-whisper": {
+        "role": "neutral",
+        "displayName": "Rule Whisper",
+        "canonical": "#E2E8F0",
+        "cssVar": "--border-soft",
+        "description": "Divisores internos de 1px entre filas de tabla, ítems de reglas, líneas fuente y texto claro en .json-pre y .rfq-code.",
+        "tonalRamp": [
+          "oklch(18% 0.013 255.5)",
+          "oklch(28% 0.021 255.5)",
+          "oklch(39% 0.027 255.5)",
+          "oklch(51% 0.030 255.5)",
+          "oklch(63% 0.029 255.5)",
+          "oklch(75% 0.024 255.5)",
+          "oklch(86% 0.015 255.5)",
+          "oklch(95% 0.007 255.5)"
+        ]
+      },
+      "obsidian-ink": {
+        "role": "neutral",
+        "displayName": "Obsidian Ink",
+        "canonical": "#0F172A",
+        "cssVar": "--ink",
+        "description": "Tinta principal de máxima legibilidad (17.85:1 sobre blanco), placa #1 (.rank-1) y fondo del visor oscuro audit_log.json.",
+        "tonalRamp": [
+          "oklch(18% 0.017 265.8)",
+          "oklch(28% 0.027 265.8)",
+          "oklch(39% 0.036 265.8)",
+          "oklch(51% 0.040 265.8)",
+          "oklch(63% 0.038 265.8)",
+          "oklch(75% 0.031 265.8)",
+          "oklch(86% 0.019 265.8)",
+          "oklch(95% 0.009 265.8)"
+        ]
+      },
+      "graphite-ink": {
+        "role": "neutral",
+        "displayName": "Graphite Ink",
+        "canonical": "#334155",
+        "cssVar": "--ink-2",
+        "description": "Tinta narrativa secundaria en resúmenes, detalles de reglas, listas metodológicas y ofertas duplicadas (10.35:1 sobre blanco).",
+        "tonalRamp": [
+          "oklch(18% 0.016 257.3)",
+          "oklch(28% 0.027 257.3)",
+          "oklch(39% 0.035 257.3)",
+          "oklch(51% 0.039 257.3)",
+          "oklch(63% 0.038 257.3)",
+          "oklch(75% 0.030 257.3)",
+          "oklch(86% 0.019 257.3)",
+          "oklch(95% 0.009 257.3)"
+        ]
+      },
+      "steel-muted": {
+        "role": "neutral",
+        "displayName": "Steel Muted",
+        "canonical": "#4B5B6D",
+        "cssVar": "--muted",
+        "description": "Metadatos de soporte, encabezados th, captions, pestañas inactivas y pie de página (6.96:1 sobre blanco, 6.19:1 sobre #EEF2F6).",
+        "tonalRamp": [
+          "oklch(18% 0.015 251.6)",
+          "oklch(28% 0.024 251.6)",
+          "oklch(39% 0.032 251.6)",
+          "oklch(51% 0.035 251.6)",
+          "oklch(63% 0.034 251.6)",
+          "oklch(75% 0.028 251.6)",
+          "oklch(86% 0.017 251.6)",
+          "oklch(95% 0.008 251.6)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display (RFQ Title)",
+        "purpose": "Título principal h1 de la solicitud dentro de .top-bar (22px desktop, 21px en <=768px, Barlow 700, tracking -0.015em)."
+      },
+      "headline": {
+        "displayName": "Headline (Verdict & Views)",
+        "purpose": "Titular del veredicto adjudicable (.verdict-head h2, 19px / 17px móvil) y títulos de vistas secundarias (.view-head h2, 18px)."
+      },
+      "title": {
+        "displayName": "Section & Inspector Title",
+        "purpose": "Encabezado del Inspector de evidencia (.insp-title-row h2, 16px) y encabezados de módulo (.section-title y .gov-head h2, 15.5px)."
+      },
+      "kpi-figure": {
+        "displayName": "KPI Tabular Figure",
+        "purpose": "Cifras ejecutivas en .kpi-val (18px / 14.5px móvil, JetBrains Mono con tabular-nums)."
+      },
+      "body": {
+        "displayName": "Body & Executive Copy",
+        "purpose": "Base de documento (14px Public Sans) y narrativa de decisión (.verdict-copy y .rationale-box a 13.5px con max-width 64ch-66ch)."
+      },
+      "table-cell": {
+        "displayName": "Table Cell & Interactive UI",
+        "purpose": "Celdas del cuadro comparativo, gobernanza, pestañas del inspector, inputs y cuerpo de borradores HITL (13px Public Sans)."
+      },
+      "label": {
+        "displayName": "Label & Micro-Metadata",
+        "purpose": "Encabezados th, captions, etiquetas de estado .st-tag, subetiquetas .cell-sub, .kpi-lbl y pie de página (12px Public Sans 600)."
+      },
+      "mono-data": {
+        "displayName": "Monospace Audit & Source",
+        "purpose": "Visor de documentos fuente (.src-box), audit_log.json (.json-pre), chips de cita (.cite-btn), códigos de regla y huellas SHA-256 (12px-12.5px JetBrains Mono tabular-nums)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-ambient",
+        "cssVar": "--shadow",
+        "value": "0 1px 2px rgba(15,23,42,.05)",
+        "purpose": "Elevación mínima única sobre #EEF2F6 para .panel-box, .kpi-tile y .m-card; anulada en @media print."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-snappy",
+        "value": "0.12s ease",
+        "purpose": "Transición de color, borde y fondo en filtros (.flt-btn), filas comparativas (.cmp-row), pestañas del inspector (.insp-tab), chips de cita (.cite-btn) y botones (.btn)."
+      },
+      {
+        "name": "shell-control",
+        "value": "0.14s ease",
+        "purpose": "Transición de fondo, texto y borde en controles de la barra superior (.view-tab y .hdr-btn)."
+      },
+      {
+        "name": "source-highlight",
+        "value": "0.15s ease",
+        "purpose": "Transición de fondo al resaltar o enfocar líneas del documento fuente (.src-line)."
+      },
+      {
+        "name": "disclosure-rotate",
+        "value": "0.16s ease",
+        "purpose": "Rotación de 180deg del indicador en criterios normativos colapsables (.method-note summary::after)."
+      },
+      {
+        "name": "reduced-motion-override",
+        "value": "scroll-behavior: auto; transition: none !important; animation: none !important",
+        "purpose": "Anulación global bajo @media (prefers-reduced-motion: reduce)."
+      }
+    ],
+    "focusRings": [
+      {
+        "name": "focus-visible-global",
+        "value": "outline: 2px solid #1B56D6; outline-offset: 2px",
+        "purpose": "Indicador de foco de teclado universal (:focus-visible) en todos los controles accionables, filas, pestañas y enlaces."
+      },
+      {
+        "name": "input-focus-border",
+        "value": "border-color: #1B56D6",
+        "purpose": "Refuerzo de borde al enfocar campos editables HITL (.field-input:focus)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-drawer",
+        "value": "max-width: 1120px",
+        "purpose": "Apila .decision-strip y .workbench a 1fr; convierte .inspector en cajón fijo de pantalla completa (z-index: 50, border-radius: 0)."
+      },
+      {
+        "name": "mobile-cards",
+        "value": "max-width: 768px",
+        "purpose": "Desfija .top-bar, oculta .table-shell en favor de .mobile-cards, pasa .view-tabs a 3 columnas, .hdr-actions a 2 columnas y colapsa .gov-row, .src-grid y .draft-fields a 1fr."
+      },
+      {
+        "name": "touch-coarse",
+        "value": "pointer: coarse",
+        "purpose": "Eleva todos los controles interactivos a una altura mínima táctil de 44px."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Desactiva scroll suave y todas las transiciones/animaciones."
+      },
+      {
+        "name": "print-dossier",
+        "value": "print",
+        "purpose": "Dossier monocromo de adjudicación (11pt, #000000 sobre #FFFFFF, borde de encabezado 2px solid #000000, sin controles interactivos, revela .print-only)."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal de exportación o inspección directa (.btn.primary) en azul cobalto exclusivo de interacción.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Descargar .eml</button>",
+      "css": ".ds-btn-primary { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; border: 1px solid var(--action, #1B56D6); border-radius: var(--radius, 4px); background: var(--action, #1B56D6); color: #FFFFFF; font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 12.5px; font-weight: 600; line-height: 1.4; cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; } .ds-btn-primary:hover { background: var(--action-hover, #1443AD); border-color: var(--action-hover, #1443AD); } .ds-btn-primary:active { background: #10378F; } .ds-btn-primary:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Utility Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción complementaria de copia o navegación contextual (.btn) sobre superficie blanca y filete pizarra.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Copiar cuerpo</button>",
+      "css": ".ds-btn-secondary { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; border: 1px solid var(--border, #CBD5E1); border-radius: var(--radius, 4px); background: var(--surface, #FFFFFF); color: var(--ink, #0F172A); font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 12.5px; font-weight: 600; line-height: 1.4; cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; } .ds-btn-secondary:hover { background: var(--surface-3, #F1F5F9); border-color: var(--muted, #4B5B6D); } .ds-btn-secondary:active { background: #E2E8F0; } .ds-btn-secondary:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Header Shell Action Button",
+      "kind": "button",
+      "refersTo": "button-header",
+      "description": "Botón de exportación CSV e impresión de dossier (.hdr-btn) montado sobre la barra superior azul acero naval.",
+      "html": "<div class=\"ds-hdr-stage\"><button type=\"button\" class=\"ds-hdr-btn\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M2.5 13H13.5\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>Exportar CSV</span></button></div>",
+      "css": ".ds-hdr-stage { display: inline-flex; padding: 10px 12px; border-radius: 4px; background: var(--header-bg, #102338); } .ds-hdr-btn { appearance: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: var(--radius, 4px); border: 1px solid rgba(184, 203, 224, 0.35); background: rgba(255, 255, 255, 0.06); color: var(--header-fg, #F8FAFC); font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background 0.14s ease, border-color 0.14s ease; } .ds-hdr-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: #CBD5E1; } .ds-hdr-btn:active { background: rgba(255, 255, 255, 0.2); } .ds-hdr-btn:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Top Bar View Switcher",
+      "kind": "nav",
+      "refersTo": "view-tab-active",
+      "description": "Selector de vistas WAI-ARIA de 3 pestañas (.view-tabs) integrado en el cabezal naval con estado activo en cobalto.",
+      "html": "<div class=\"ds-nav-stage\"><nav class=\"ds-view-tabs\" role=\"tablist\" aria-label=\"Vistas del reporte\"><button type=\"button\" class=\"ds-view-tab\" role=\"tab\" aria-selected=\"true\">Evaluación</button><button type=\"button\" class=\"ds-view-tab\" role=\"tab\" aria-selected=\"false\">Fuentes (4)</button><button type=\"button\" class=\"ds-view-tab\" role=\"tab\" aria-selected=\"false\">Audit JSON</button></nav></div>",
+      "css": ".ds-nav-stage { display: inline-flex; padding: 10px 12px; border-radius: 4px; background: var(--header-bg, #102338); } .ds-view-tabs { display: inline-flex; background: rgba(15, 23, 42, 0.38); padding: 3px; border-radius: var(--radius, 4px); border: 1px solid rgba(148, 163, 184, 0.25); gap: 2px; } .ds-view-tab { appearance: none; border: none; background: transparent; color: var(--header-muted, #B8CBE0); font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 3px; cursor: pointer; white-space: nowrap; transition: background 0.14s ease, color 0.14s ease; } .ds-view-tab:hover { color: #FFFFFF; background: rgba(255, 255, 255, 0.08); } .ds-view-tab:active { background: rgba(255, 255, 255, 0.14); } .ds-view-tab[aria-selected=\"true\"] { background: var(--action, #1B56D6); color: #FFFFFF; } .ds-view-tab:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Inspector Tab Strip",
+      "kind": "nav",
+      "refersTo": "inspector-tab-active",
+      "description": "Pestañas internas del Inspector de evidencia (.insp-tabs) con indicador inferior de 2px en cobalto.",
+      "html": "<div class=\"ds-insp-tabs\" role=\"tablist\" aria-label=\"Secciones del inspector\"><button type=\"button\" class=\"ds-insp-tab\" role=\"tab\" aria-selected=\"true\">Reglas y citas</button><button type=\"button\" class=\"ds-insp-tab\" role=\"tab\" aria-selected=\"false\">Documento fuente</button><button type=\"button\" class=\"ds-insp-tab\" role=\"tab\" aria-selected=\"false\">Borrador HITL</button></div>",
+      "css": ".ds-insp-tabs { display: flex; gap: 4px; padding: 0 14px; background: var(--surface, #FFFFFF); border: 1px solid var(--border, #CBD5E1); border-radius: 4px; } .ds-insp-tab { appearance: none; background: none; border: none; border-bottom: 2px solid transparent; padding: 11px 10px; font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 13px; font-weight: 600; color: var(--muted, #4B5B6D); cursor: pointer; white-space: nowrap; transition: color 0.12s ease, border-color 0.12s ease; } .ds-insp-tab:hover { color: var(--ink, #0F172A); } .ds-insp-tab:active { color: var(--action-hover, #1443AD); } .ds-insp-tab[aria-selected=\"true\"] { color: var(--action, #1B56D6); border-bottom-color: var(--action, #1B56D6); } .ds-insp-tab:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    },
+    {
+      "name": "HITL Recipient Input",
+      "kind": "input",
+      "refersTo": "field-input",
+      "description": "Campo editable de destinatario o responsable (.field-input) para preparar borradores aislados .eml sin envío automático.",
+      "html": "<div class=\"ds-field-wrap\"><label class=\"ds-field-lbl\" for=\"ds-dr-to\">Destinatario (correo del proveedor)</label><input id=\"ds-dr-to\" class=\"ds-field-input\" type=\"email\" placeholder=\"ventas@proveedor.cl\" value=\"ventas@proveedor-b.cl\" /></div>",
+      "css": ".ds-field-wrap { width: 280px; max-width: 100%; } .ds-field-lbl { display: block; font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 12px; font-weight: 600; color: var(--ink-2, #334155); margin-bottom: 4px; } .ds-field-input { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--border, #CBD5E1); border-radius: var(--radius, 4px); font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 13px; color: var(--ink, #0F172A); background: var(--surface, #FFFFFF); transition: border-color 0.12s ease; } .ds-field-input:hover { border-color: var(--muted, #4B5B6D); } .ds-field-input:focus { border-color: var(--action, #1B56D6); } .ds-field-input:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; } .ds-field-input:active { border-color: var(--action-hover, #1443AD); }"
+    },
+    {
+      "name": "Bucket Filter Chips",
+      "kind": "chip",
+      "refersTo": "filter-chip-active",
+      "description": "Botones de filtro por bucket de decisión (.flt-btn) con estado presionado accesible aria-pressed.",
+      "html": "<div class=\"ds-flt-group\" role=\"group\" aria-label=\"Filtrar cotizaciones\"><button type=\"button\" class=\"ds-flt-btn\" aria-pressed=\"true\">Todas (4)</button><button type=\"button\" class=\"ds-flt-btn\" aria-pressed=\"false\">Elegibles (1)</button><button type=\"button\" class=\"ds-flt-btn\" aria-pressed=\"false\">Requieren acción (2)</button></div>",
+      "css": ".ds-flt-group { display: flex; flex-wrap: wrap; gap: 6px; } .ds-flt-btn { appearance: none; border: 1px solid var(--border, #CBD5E1); background: var(--surface, #FFFFFF); color: var(--ink-2, #334155); padding: 6px 11px; border-radius: var(--radius, 4px); font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease; } .ds-flt-btn:hover { border-color: var(--action, #1B56D6); color: var(--action, #1B56D6); } .ds-flt-btn:active { background: var(--action-soft, #EBF2FF); } .ds-flt-btn[aria-pressed=\"true\"] { background: var(--action, #1B56D6); border-color: var(--action, #1B56D6); color: #FFFFFF; } .ds-flt-btn:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Circuit-State Status Tags",
+      "kind": "chip",
+      "refersTo": "status-tag-eligible",
+      "description": "Etiquetas normativas (.st-tag) que combinan color WCAG AA con glifos SVG unifilares de circuito (cerrado, abierto, alerta, falla y duplicado).",
+      "html": "<div class=\"ds-tag-row\"><span class=\"ds-st-tag ds-tone-ok\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M1 8H15\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"/><circle cx=\"8\" cy=\"8\" r=\"3\" fill=\"currentColor\"/></svg><span>Elegible</span></span><span class=\"ds-st-tag ds-tone-hold\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M1 8H5M11 8H15M5 8L10.5 3.5\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"/><circle cx=\"5\" cy=\"8\" r=\"1.5\" fill=\"currentColor\"/><circle cx=\"11\" cy=\"8\" r=\"1.5\" fill=\"currentColor\"/></svg><span>En aclaración</span></span><span class=\"ds-st-tag ds-tone-warn\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M1 8H5M11 8H15\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"/><circle cx=\"8\" cy=\"8\" r=\"3\" stroke=\"currentColor\" stroke-width=\"1.75\"/></svg><span>Observada</span></span><span class=\"ds-st-tag ds-tone-err\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M1 8H4.5M11.5 8H15M6 6L10 10M10 6L6 10\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"/></svg><span>Rechazada</span></span><span class=\"ds-st-tag ds-tone-dup\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M2 8H14\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-dasharray=\"2.5 2.5\" stroke-linecap=\"round\"/></svg><span>Duplicado</span></span></div>",
+      "css": ".ds-tag-row { display: flex; flex-wrap: wrap; gap: 6px; } .ds-st-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--radius, 4px); font-family: var(--sans, 'Public Sans', system-ui, sans-serif); font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; } .ds-tone-ok { color: var(--ok, #0B6B53); background: var(--ok-bg, #E6F6F1); } .ds-tone-hold { color: var(--hold, #312E81); background: var(--hold-bg, #EEF2FF); } .ds-tone-warn { color: var(--warn, #92400E); background: var(--warn-bg, #FEF3C7); } .ds-tone-err { color: var(--err, #991B1B); background: var(--err-bg, #FEE2E2); } .ds-tone-dup { color: var(--dup, #475569); background: var(--dup-bg, #F1F5F9); } .ds-st-tag:hover { filter: brightness(0.98); } .ds-st-tag:active { filter: brightness(0.95); } .ds-st-tag:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Procurement KPI Tile",
+      "kind": "card",
+      "refersTo": "kpi-tile",
+      "description": "Módulo de cifra clave de compras (.kpi-tile) con tipografía monoespaciada tabular sobre superficie blanca y filete pizarra.",
+      "html": "<div class=\"ds-kpi-tile\"><span class=\"ds-kpi-lbl\">Ahorro en aclaración</span><div class=\"ds-kpi-val\">USD 25.000</div><span class=\"ds-kpi-sub\">Oferta B · 14 días</span></div>",
+      "css": ".ds-kpi-tile { background: var(--surface, #FFFFFF); border: 1px solid var(--border, #CBD5E1); border-radius: var(--radius, 4px); box-shadow: var(--shadow, 0 1px 2px rgba(15, 23, 42, 0.05)); padding: 14px 15px; display: flex; flex-direction: column; gap: 4px; width: 220px; font-family: var(--sans, 'Public Sans', system-ui, sans-serif); transition: border-color 0.12s ease; } .ds-kpi-tile:hover { border-color: #94A3B8; } .ds-kpi-tile:active { background: var(--surface-2, #F8FAFC); } .ds-kpi-tile:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; } .ds-kpi-lbl { font-size: 12px; font-weight: 600; color: var(--muted, #4B5B6D); } .ds-kpi-val { font-family: var(--mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; color: var(--hold, #312E81); } .ds-kpi-sub { font-size: 12px; color: var(--muted, #4B5B6D); }"
+    },
+    {
+      "name": "4-Cell Rule Strip & Citation Chip",
+      "kind": "custom",
+      "refersTo": "rule-dot",
+      "description": "Tira de verificación normativa de 4 celdas (.rule-strip / .rule-dot) junto al chip interactivo de salto a línea fuente (.cite-btn).",
+      "html": "<div class=\"ds-sig-row\"><div class=\"ds-rule-strip\" aria-label=\"Verificación de 4 reglas\"><span class=\"ds-rule-dot ds-dot-ok\" title=\"R-DUP-001: Cumple\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\" aria-hidden=\"true\"><path d=\"M2.5 6.3L4.8 8.6L9.5 3.4\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"ds-rule-dot ds-dot-warn\" title=\"R-CMP-001: Alerta\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\" aria-hidden=\"true\"><path d=\"M6 2.5V6.6\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"6\" cy=\"9.2\" r=\"1\" fill=\"currentColor\"/></svg></span><span class=\"ds-rule-dot ds-dot-ok\" title=\"R-CUR-001: Cumple\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\" aria-hidden=\"true\"><path d=\"M2.5 6.3L4.8 8.6L9.5 3.4\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"ds-rule-dot ds-dot-hold\" title=\"R-PWR-001: Retenida\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\" aria-hidden=\"true\"><path d=\"M4.2 3V9M7.8 3V9\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg></span></div><button type=\"button\" class=\"ds-cite-btn\">oferta_B.txt:L6 ↗</button></div>",
+      "css": ".ds-sig-row { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; } .ds-rule-strip { display: inline-flex; align-items: center; gap: 3px; } .ds-rule-dot { display: inline-flex; align-items: center; justify-content: center; width: 21px; height: 21px; padding: 3px; border-radius: 3px; box-sizing: border-box; } .ds-dot-ok { color: var(--ok, #0B6B53); background: var(--ok-bg, #E6F6F1); } .ds-dot-warn { color: var(--warn, #92400E); background: var(--warn-bg, #FEF3C7); } .ds-dot-hold { color: var(--hold, #312E81); background: var(--hold-bg, #EEF2FF); } .ds-cite-btn { appearance: none; border: 1px solid #BFDBFE; background: var(--action-soft, #EBF2FF); color: var(--action, #1B56D6); font-family: var(--mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 3px 9px; border-radius: var(--radius, 4px); cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; } .ds-cite-btn:hover { background: #DBEAFE; border-color: var(--action, #1B56D6); } .ds-cite-btn:active { background: #BFDBFE; } .ds-cite-btn:focus-visible { outline: 2px solid var(--action, #1B56D6); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Plano Unifilar (Substation Schematic)",
+    "overview": "Quote Evaluator traduce la disciplina gráfica de un plano unifilar de subestación eléctrica (IEC single-line schematic, `seed:845b563114a206d8`) a una mesa de decisión de ingeniería y compras industriales. Cada superficie actúa como un tablero técnico verificable: un cabezal superior en azul acero naval (`#102338`) fija el marco normativo de la solicitud (RFQ, requisito ISO 8528-1, tipo de cambio y marca temporal UTC), mientras el área de trabajo descansa sobre un fondo mineral frío (`#EEF2F6`) donde los paneles blancos (`#FFFFFF`) se delimitan con filetes de pizarra (`#CBD5E1`), alineación tabular estricta y símbolos de estado inspirados en interruptores de circuito.\n\nEl lenguaje visual rechaza deliberadamente la estética de plantillas SaaS o demos técnicas genéricas: elimina fondos beige cálidos, bordes laterales decorativos en tarjetas, «sopa de píldoras» multicolores, indicadores de telemetría de IA en la franja ejecutiva y saltos ciegos entre pestañas desconectadas. La evidencia documental (reglas evaluadas, líneas literales citadas con huella `SHA-256` y borradores aislados Human-in-the-Loop) permanece acoplada junto al cuadro comparativo dentro de un único archivo HTML autocontenido que funciona sin backend, offline (`file://`), en móvil y en impresión firmable (`@media print`).",
+    "keyCharacteristics": [
+      "**Cobalto exclusivo para interacción:** `#1B56D6` (`--action`) señala únicamente controles accionables, selecciones activas, foco de teclado y saltos a citas de línea; nunca decora ni compite con estados normativos.",
+      "**Estados de circuito (circuit-state semantics):** Cada estado de cotización combina un par cromático WCAG 2.1 AA con un glifo SVG unifilar (contacto cerrado, seccionador abierto, alerta, falla o línea punteada) y etiqueta en español.",
+      "**Bloqueo tabular en cifras y auditoría:** Precios, diferenciales vs `#1`, `USD/kW COP`, plazos, códigos de regla y números de línea usan `JetBrains Mono` con `tabular-nums` para lectura vertical inmediata.",
+      "**Retiro en escala de grises para duplicados:** Las copias exactas `SHA-256` se conservan en el cuadro bajo `#F4F6F9` y `filter: grayscale(1)` para no contaminar la decisión sin borrar el rastro de auditoría.",
+      "**Jerarquía por filetes, no por sombras:** Planos sobrios separados por bordes de `1px` (`#CBD5E1` / `#E2E8F0`) y una única sombra ambiental casi imperceptible (`0 1px 2px rgba(15,23,42,.05)`)."
+    ],
+    "rules": [
+      {
+        "name": "The Action-Only Cobalt Rule",
+        "body": "El azul cobalto eléctrico (`#1B56D6`, `--action`) se reserva de forma estricta para controles interactivos, estados activos/seleccionados, riel de selección de fila (`3px`), chips de cita navegables y anillos `:focus-visible`. Si un elemento en pantalla no responde a clic o teclado, nunca debe llevar `#1B56D6`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Circuit-State Semantics Rule",
+        "body": "Ningún estado normativo de oferta ni de regla se comunica únicamente mediante color: cada estado combina su par semántico (`--ok`, `--hold`, `--warn`, `--err` o `--dup`) con su glifo SVG unifilar dedicado (`closed`, `open`, `warn`, `err`, `dup` o marca de regla `12×12`) y etiqueta textual explícita en español.",
+        "section": "colors"
+      },
+      {
+        "name": "The Grayscale Retirement Rule",
+        "body": "Toda cotización excluida por duplicado exacto (`SHA-256`) permanece visible en el cuadro comparativo para integridad de auditoría, pero se retira visualmente con fondo `#F4F6F9`, tinta `#334155` y `filter: grayscale(1)`; al ser seleccionada para inspección, recupera contraste cromático normal (`filter: none`, fondo `#EBF2FF`) mientras dura el examen.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Lock Rule",
+        "body": "Toda cifra financiera, potencia declarada, diferencial frente a `#1`, plazo de entrega, cifra KPI y número de línea fuente utiliza `JetBrains Mono` con `font-variant-numeric: tabular-nums` y alineación derecha (`.r`) en celdas numéricas de tabla, garantizando comparación vertical instantánea entre 3 y 20 cotizaciones sin desplazamiento de dígitos.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Before Shadow Rule",
+        "body": "Toda delimitación estructural entre regiones de datos se resuelve primero con un filete de `1px` (`#CBD5E1` en perímetros de paneles y controles; `#E2E8F0` en separadores internos de filas) y un salto sutil de luminancia; las sombras quedan restringidas al valor único `--shadow` y nunca crecen en hover ni en estados seleccionados.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** — Reservar `#1B56D6` (`--action`) estrictamente para controles interactivos, selecciones activas, rieles de fila (`3px`), chips de cita y foco de teclado (`2px solid #1B56D6`, offset `2px`).",
+      "**Do** — Emparejar siempre cada estado de cotización con su glifo SVG de circuito (`16×16`) y su etiqueta textual en español sobre los pares verificados (`#0B6B53`/`#E6F6F1`, `#312E81`/`#EEF2FF`, `#92400E`/`#FEF3C7`, `#991B1B`/`#FEE2E2`, `#475569`/`#F1F5F9`).",
+      "**Do** — Formatear todas las cifras comparativas, tasas FX, códigos de regla y líneas fuente en `JetBrains Mono` con `font-variant-numeric: tabular-nums` y alineación derecha en columnas numéricas.",
+      "**Do** — Mantener la evidencia (reglas, citas literales y borrador HITL) accesible en el panel lateral junto al cuadro comparativo (`minmax(0, 1.72fr) minmax(380px, 1fr)`) y como cajón completo bajo `<=1120px`.",
+      "**Do** — Preservar los objetivos táctiles de `44px` bajo `@media (pointer: coarse)`, la anulación de transiciones en `@media (prefers-reduced-motion: reduce)` y la hoja imprimible monocroma en `@media print`.",
+      "**Do** — Derivar todo veredicto, resumen de ahorros y nota normativa dinámicamente desde `EvaluationResult`, manteniendo cualquier aviso de caso demostrativo exclusivamente en el pie de página."
+    ],
+    "donts": [
+      "**Don't** — Introducir fondos cálidos beige, bordes izquierdos decorativos en tarjetas, radios amplios tipo SaaS (`>4px` en paneles o botones) ni sombras elevadas fuera de `0 1px 2px rgba(15,23,42,.05)`.",
+      "**Don't** — Usar `#1B56D6` (`--action`) para etiquetas de estado estáticas, encabezados decorativos o métricas no clicables.",
+      "**Don't** — Colocar telemetría del motor de extracción (llamadas LLM, caché o costo IA) en la franja ejecutiva de KPIs; ese detalle vive únicamente en la vista `Audit JSON` o en el pie fuera de modo demo.",
+      "**Don't** — Ocultar o eliminar filas duplicadas `SHA-256` del cuadro comparativo; deben permanecer auditables bajo retiro visual en escala de grises (`#F4F6F9` + `filter: grayscale(1)`).",
+      "**Don't** — Depender únicamente del color en estados, marcas de regla o líneas citadas; conserva siempre glifos SVG, texto en español y puntos `.ln-dot` con contexto `sr-only`.",
+      "**Don't** — Hardcodear valores del caso demostrativo ficticio en la plantilla ni habilitar controles de envío SMTP automático en los borradores HITL."
+    ]
+  }
+}

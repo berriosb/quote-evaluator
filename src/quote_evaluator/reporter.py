@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import csv
 import html
+import json
+from datetime import datetime
+from decimal import Decimal
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -9,19 +12,45 @@ from quote_evaluator.fmt import FIELD_LABELS_ES, es_num, usd
 from quote_evaluator.models import DecisionRecord, EvaluationResult, QuoteStatus, RuleOutcome
 
 _STATUS_INFO = {
-    QuoteStatus.ELIGIBLE: ("Elegible", "#0E6B5E", "#E6F4F1", "#B5DFD7"),
-    QuoteStatus.OBSERVED_MISSING_DATA: ("Observada · faltan datos", "#9A4D08", "#FEF5E7", "#F6D7A7"),
-    QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: ("Retenida · no comparable", "#A61D24", "#FDF0F0", "#F3C2C4"),
-    QuoteStatus.REJECTED_UNDER_SPEC: ("Rechazada · bajo requisito", "#8C1A20", "#FDF0F0", "#F3C2C4"),
-    QuoteStatus.DUPLICATE: ("Duplicado", "#475467", "#F2F4F7", "#D8DEE6"),
-    QuoteStatus.BLOCKED_ERROR: ("Bloqueada · error de datos", "#7A151B", "#FCE8E8", "#EAB5B8"),
+    QuoteStatus.ELIGIBLE: ("Elegible", "ok", "closed"),
+    QuoteStatus.OBSERVED_MISSING_DATA: ("Observada · faltan datos", "warn", "warn"),
+    QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: ("En aclaración técnica", "hold", "open"),
+    QuoteStatus.REJECTED_UNDER_SPEC: ("Rechazada · bajo requisito", "err", "err"),
+    QuoteStatus.DUPLICATE: ("Duplicado", "dup", "dup"),
+    QuoteStatus.BLOCKED_ERROR: ("Bloqueada · error de datos", "err", "err"),
 }
 
-_OUTCOME_COLOR = {
-    RuleOutcome.PASS: ("#0E6B5E", "#E6F4F1"),
-    RuleOutcome.WARN: ("#9A4D08", "#FEF5E7"),
-    RuleOutcome.HOLD: ("#A61D24", "#FDF0F0"),
-    RuleOutcome.FAIL: ("#8C1A20", "#FCE8E8"),
+_STATUS_PRIORITY = {
+    QuoteStatus.ELIGIBLE: 0,
+    QuoteStatus.OBSERVED_MISSING_DATA: 1,
+    QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: 2,
+    QuoteStatus.REJECTED_UNDER_SPEC: 3,
+    QuoteStatus.BLOCKED_ERROR: 4,
+    QuoteStatus.DUPLICATE: 5,
+}
+
+_STATUS_BUCKET = {
+    QuoteStatus.ELIGIBLE: "ELIGIBLE",
+    QuoteStatus.OBSERVED_MISSING_DATA: "ACTION",
+    QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: "ACTION",
+    QuoteStatus.REJECTED_UNDER_SPEC: "EXCLUDED",
+    QuoteStatus.BLOCKED_ERROR: "EXCLUDED",
+    QuoteStatus.DUPLICATE: "EXCLUDED",
+}
+
+_OUTCOME_META = {
+    RuleOutcome.PASS: ("Cumple", "ok", "check"),
+    RuleOutcome.WARN: ("Alerta", "warn", "alert"),
+    RuleOutcome.HOLD: ("Retenida", "hold", "pause"),
+    RuleOutcome.FAIL: ("Falla", "err", "cross"),
+}
+
+_RULE_TITLES_ES = {
+    "R-DUP-001": ("Control de duplicados", "D"),
+    "R-CMP-001": ("Completitud documental", "C"),
+    "R-CUR-001": ("Normalización cambiaria", "M"),
+    "R-PWR-001": ("Potencia ISO 8528-1", "P"),
+    "R-EXT-001": ("Integridad de extracción", "E"),
 }
 
 _MISSING_LABEL = {
@@ -29,6 +58,128 @@ _MISSING_LABEL = {
     "DECLARED_NOT_INDICATED": 'declarada "no indicada"',
     "UNPARSEABLE": "ilegible",
 }
+
+_MONTHS_ES = (
+    "ene", "feb", "mar", "abr", "may", "jun",
+    "jul", "ago", "sep", "oct", "nov", "dic",
+)
+
+_FAVICON_DATA_URI = (
+    "data:image/svg+xml,"
+    "%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E"
+    "%3Crect%20width='32'%20height='32'%20rx='4'%20fill='%23102338'/%3E"
+    "%3Cpath%20d='M5%2016h7m8%200h7m-15%200l7-6'%20stroke='%23F8FAFC'%20stroke-width='2.4'%20stroke-linecap='round'/%3E"
+    "%3Ccircle%20cx='12'%20cy='16'%20r='2.2'%20fill='%2338BDF8'/%3E"
+    "%3Ccircle%20cx='20'%20cy='16'%20r='2.2'%20fill='%2338BDF8'/%3E"
+    "%3C/svg%3E"
+)
+
+
+def _svg_circuit(kind: str) -> str:
+    if kind == "closed":
+        return (
+            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<path d='M1 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
+            "<circle cx='8' cy='8' r='3' fill='currentColor'/>"
+            "</svg>"
+        )
+    if kind == "open":
+        return (
+            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<path d='M1 8H5M11 8H15M5 8L10.5 3.5' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
+            "<circle cx='5' cy='8' r='1.5' fill='currentColor'/>"
+            "<circle cx='11' cy='8' r='1.5' fill='currentColor'/>"
+            "</svg>"
+        )
+    if kind == "warn":
+        return (
+            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<path d='M1 8H5M11 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
+            "<circle cx='8' cy='8' r='3' stroke='currentColor' stroke-width='1.75'/>"
+            "</svg>"
+        )
+    if kind == "err":
+        return (
+            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<path d='M1 8H4.5M11.5 8H15M6 6L10 10M10 6L6 10' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
+            "</svg>"
+        )
+    return (
+        "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+        "<path d='M2 8H14' stroke='currentColor' stroke-width='1.6' stroke-dasharray='2.5 2.5' stroke-linecap='round'/>"
+        "</svg>"
+    )
+
+
+def _svg_mark(kind: str) -> str:
+    if kind == "check":
+        return (
+            "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
+            "<path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/>"
+            "</svg>"
+        )
+    if kind == "alert":
+        return (
+            "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
+            "<path d='M6 2.5V6.6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
+            "<circle cx='6' cy='9.2' r='1' fill='currentColor'/>"
+            "</svg>"
+        )
+    if kind == "pause":
+        return (
+            "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
+            "<path d='M4.2 3V9M7.8 3V9' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
+            "</svg>"
+        )
+    return (
+        "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
+        "<path d='M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
+        "</svg>"
+    )
+
+
+_ICO_ARROW_R = (
+    "<svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+    "<path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
+    "</svg>"
+)
+_ICO_ARROW_L = (
+    "<svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+    "<path d='M12.5 8H3.5M7 4.5L3.5 8L7 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
+    "</svg>"
+)
+_ICO_CHEVRON = (
+    "<svg class='ico chev-ico' width='14' height='14' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+    "<path d='M4 6L8 10L12 6' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
+    "</svg>"
+)
+_ICO_SORT = (
+    "<svg class='ico sort-ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+    "<path class='sort-up' d='M5.5 6.5L8 4L10.5 6.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/>"
+    "<path class='sort-dn' d='M5.5 9.5L8 12L10.5 9.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/>"
+    "</svg>"
+)
+
+
+def _format_utc_es(iso_str: str) -> str:
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        return f"{dt.day:02d} {_MONTHS_ES[dt.month - 1]} {dt.year}, {dt.hour:02d}:{dt.minute:02d} UTC"
+    except ValueError:
+        return iso_str
+
+
+def _citation_label_es(key: str) -> str:
+    if key.startswith("faltante:"):
+        raw = key.split(":", 1)[1]
+        return f"Faltante: {FIELD_LABELS_ES.get(raw, raw)}"
+    return FIELD_LABELS_ES.get(key, key).capitalize()
+
+
+def _decision_sort_key(dec: DecisionRecord) -> tuple[int, int, Decimal, str]:
+    rank_val = dec.rank if dec.rank is not None else 9999
+    price_val = dec.normalized_price_usd if dec.normalized_price_usd is not None else Decimal("999999999999")
+    return (_STATUS_PRIORITY.get(dec.status, 9), rank_val, price_val, dec.quote_label)
 
 
 def _price_cell(dec: DecisionRecord) -> str:
@@ -39,6 +190,21 @@ def _price_cell(dec: DecisionRecord) -> str:
         elif dec.status != QuoteStatus.DUPLICATE:
             text += f" ({dec.original_price_display}, sin tasa)"
     return text
+
+
+def _price_sub_html(dec: DecisionRecord) -> str:
+    e = html.escape
+    if dec.status == QuoteStatus.DUPLICATE:
+        return f"Copia <span class='mono'>SHA-256</span> de {e(dec.duplicate_of or 'original')}"
+    if dec.original_price_display and not dec.original_price_display.startswith("USD"):
+        if dec.exchange_rate_applied is not None:
+            return f"<span class='mono'>{e(dec.original_price_display)} × {e(es_num(dec.exchange_rate_applied, 2))}</span>"
+        return f"{e(dec.original_price_display)} (sin tasa)"
+    if dec.usd_per_kw_cop is not None:
+        return f"<span class='mono'>{e(usd(dec.usd_per_kw_cop))}</span>/kW COP"
+    if dec.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY:
+        return "Sin kW COP"
+    return ""
 
 
 def _warranty_cell(dec: DecisionRecord) -> str:
@@ -70,6 +236,22 @@ def _comparable_cell(dec: DecisionRecord) -> str:
     if dec.comparable_power_kw_cop is None:
         return "No comparable"
     return f"{es_num(dec.comparable_power_kw_cop)} kW COP"
+
+
+def _delta_info(dec: DecisionRecord, baseline: DecisionRecord | None) -> tuple[str, str, float]:
+    """Calcula el diferencial económico frente a la oferta de referencia (#1)."""
+    if dec.status == QuoteStatus.DUPLICATE or dec.normalized_price_usd is None or baseline is None or baseline.normalized_price_usd is None:
+        return ("—", "muted", 9e15)
+    if dec.quote_label == baseline.quote_label:
+        return ("Base", "ok", 0.0)
+    diff = dec.normalized_price_usd - baseline.normalized_price_usd
+    star = "*" if dec.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY else ""
+    if diff < 0:
+        tone = "hold" if dec.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY else "ok"
+        return (f"−{usd(abs(diff))}{star}", tone, float(diff))
+    if diff > 0:
+        return (f"+{usd(diff)}{star}", "warn" if dec.status == QuoteStatus.OBSERVED_MISSING_DATA else "muted", float(diff))
+    return (f"USD 0{star}", "muted", 0.0)
 
 
 def render_markdown_report(result: EvaluationResult) -> str:
@@ -135,158 +317,187 @@ def render_markdown_report(result: EvaluationResult) -> str:
     return "\n".join(out) + "\n"
 
 
-def _build_source_docs_html(result: EvaluationResult, source_texts: dict[str, str] | None) -> str:
+def _build_source_docs_html(
+    decisions_sorted: list[DecisionRecord],
+    source_texts: dict[str, str] | None,
+) -> str:
     e = html.escape
     if not source_texts:
-        return "<div class='card'><p class='muted'>Ejecuta el pipeline con archivos fuente locales para previsualizar los documentos completos aquí.</p></div>"
+        return (
+            "<div class='panel-box empty-box'>"
+            "<p>No se adjuntaron textos fuente locales en esta generación. Ejecuta el pipeline sobre un directorio de cotizaciones para inspeccionar los documentos originales línea por línea.</p>"
+            "</div>"
+        )
 
-    decision_by_file = {d.source_file: d for d in result.decisions}
+    decision_by_file = {d.source_file: d for d in decisions_sorted}
     cited_lines_by_file: dict[str, set[int]] = {}
-    for d in result.decisions:
+    for d in decisions_sorted:
         s = cited_lines_by_file.setdefault(d.source_file, set())
         for ref in d.source_citations.values():
             if ref.line_number is not None:
                 s.add(ref.line_number)
 
+    ordered_files = [d.source_file for d in decisions_sorted if d.source_file in source_texts]
+    for fname in sorted(source_texts):
+        if fname not in ordered_files:
+            ordered_files.append(fname)
+
     cards: list[str] = []
-    for fname, raw_text in sorted(source_texts.items()):
+    for fname in ordered_files:
+        raw_text = source_texts[fname]
         dec = decision_by_file.get(fname)
-        sha_short = dec.document_sha256[:16] if dec else "—"
-        dup_pill = ""
+        sha_full = dec.document_sha256 if dec else ""
+        sha_short = sha_full[:16] if sha_full else "—"
         if dec and dec.duplicate_of:
-            dup_pill = f"<span class='tag' style='color:#475467;background:#F2F4F7'>SHA-256 idéntico a {e(dec.duplicate_of)}</span>"
+            badge_html = f"<span class='st-tag tone-dup'>Copia exacta de {e(dec.duplicate_of)}</span>"
         elif dec:
-            label, fg, bg, _ = _STATUS_INFO[dec.status]
-            dup_pill = f"<span class='tag' style='color:{fg};background:{bg}'>{e(label)}</span>"
+            st_label, tone, _ = _STATUS_INFO[dec.status]
+            badge_html = f"<span class='st-tag tone-{tone}'>{e(st_label)}</span>"
+        else:
+            badge_html = ""
 
         cited = cited_lines_by_file.get(fname, set())
         line_rows: list[str] = []
         for idx, line in enumerate(raw_text.splitlines(), start=1):
-            cls = "src-line cited" if idx in cited else "src-line"
+            is_cited = idx in cited
+            cls = "src-line cited" if is_cited else "src-line"
+            dot = "<span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>" if is_cited else ""
             line_rows.append(
-                f"<div class='{cls}' id='src-{e(fname)}-L{idx}' data-file='{e(fname)}' data-line='{idx}'>"
-                f"<span class='ln'>{idx}</span><span class='lc'>{e(line) if line else ' '}</span></div>"
+                f"<div class='{cls}' id='fullsrc-{e(fname)}-L{idx}' data-file='{e(fname)}' data-line='{idx}'>"
+                f"<span class='ln'>{dot}{idx}</span>"
+                f"<span class='lc'>{e(line) if line else ' '}</span>"
+                f"</div>"
             )
+        copy_sha_btn = (
+            f"<button type='button' class='mini-btn' data-copy-sha='{e(sha_full)}' data-label='Copiar SHA-256' title='Copiar SHA-256 completo'>"
+            f"SHA-256 {e(sha_short)}…</button>"
+            if sha_full
+            else ""
+        )
+        inspect_btn = (
+            f"<button type='button' class='link-btn' data-jump-offer='{e(dec.quote_label)}'><span>Ver en inspector</span>{_ICO_ARROW_R}</button>"
+            if dec
+            else ""
+        )
         cards.append(
-            f"<article class='card src-card' id='doc-{e(fname)}'>"
+            f"<article class='panel-box src-card' id='doc-{e(fname)}' data-search='{e((fname + ' ' + raw_text).lower())}'>"
             f"<div class='src-head'>"
-            f"<div><code class='file-title'>{e(fname)}</code> {dup_pill}</div>"
-            f"<span class='mono muted'>sha256: {e(sha_short)}…</span>"
+            f"<div class='src-head-main'><h3 class='file-title'>{e(fname)}</h3> {badge_html}</div>"
+            f"<div class='src-head-actions'>{copy_sha_btn}{inspect_btn}</div>"
             f"</div>"
             f"<div class='src-body'>{''.join(line_rows)}</div>"
             f"</article>"
         )
-    return f"<div class='src-grid'>{''.join(cards)}</div>"
+    return f"<div class='src-grid' id='src-grid'>{''.join(cards)}</div>"
 
 
 def render_html_report(
     result: EvaluationResult,
     source_texts: dict[str, str] | None = None,
+    demo_mode: bool | None = None,
 ) -> str:
+    """Genera un único archivo HTML autocontenido con inspector contextual de evidencia."""
     rfq = result.rfq
     e = html.escape
     has_sources = bool(source_texts)
+    is_demo = demo_mode if demo_mode is not None else ("FICTICIO" in rfq.rfq_id.upper())
 
-    rows = []
-    for d in result.decisions:
-        label, fg, bg, bd = _STATUS_INFO[d.status]
-        if d.original_price_display and not d.original_price_display.startswith("USD"):
-            if d.exchange_rate_applied is not None:
-                sub_price = f"<br><small class='muted mono'>{e(d.original_price_display)} × {e(es_num(d.exchange_rate_applied, 2))}</small>"
-            elif d.status != QuoteStatus.DUPLICATE:
-                sub_price = f"<br><small class='muted mono'>{e(d.original_price_display)} (sin tasa)</small>"
-            else:
-                sub_price = ""
-        else:
-            sub_price = ""
+    decisions_sorted = sorted(result.decisions, key=_decision_sort_key)
+    draft_by_label = {dr.quote_label: dr for dr in result.drafts}
 
-        rank_html = (
-            f"<span class='rank-badge rank-{d.rank}'>#{d.rank}</span>"
-            if d.rank is not None
-            else "<span class='muted'>—</span>"
+    eligible_bids = [d for d in decisions_sorted if d.status == QuoteStatus.ELIGIBLE]
+    ranked_bids = [d for d in decisions_sorted if d.rank is not None]
+    baseline = eligible_bids[0] if eligible_bids else (ranked_bids[0] if ranked_bids else None)
+
+    # Ahorro económico potencial en ofertas retenidas u observadas más baratas que la #1
+    held_cheaper: DecisionRecord | None = None
+    savings_amount: Decimal | None = None
+    if baseline and baseline.normalized_price_usd is not None:
+        contenders = [
+            d for d in decisions_sorted
+            if d.status in (QuoteStatus.HOLD_TECHNICAL_AMBIGUITY, QuoteStatus.OBSERVED_MISSING_DATA)
+            and d.normalized_price_usd is not None
+            and d.normalized_price_usd < baseline.normalized_price_usd
+        ]
+        if contenders:
+            held_cheaper = min(contenders, key=lambda x: x.normalized_price_usd or Decimal("999999999"))
+            savings_amount = baseline.normalized_price_usd - (held_cheaper.normalized_price_usd or Decimal("0"))
+
+    # Titular y resumen conciso derivados dinámicamente (sin hardcodear caso ficticio)
+    if baseline and baseline.status == QuoteStatus.ELIGIBLE:
+        verdict_title = f"Adjudicable hoy: Oferta {baseline.quote_label} · {usd(baseline.normalized_price_usd)}"
+        verdict_bits = []
+        if baseline.delivery_days is not None:
+            verdict_bits.append(f"{baseline.delivery_days} días")
+        if baseline.warranty_months is not None:
+            verdict_bits.append(f"Garantía {baseline.warranty_months} meses")
+        verdict_tag = " · ".join(["Completa"] + verdict_bits)
+        verdict_tone = "ok"
+    elif baseline:
+        verdict_title = f"Mejor referencia parcial: Oferta {baseline.quote_label} · {usd(baseline.normalized_price_usd)}"
+        verdict_tag = _STATUS_INFO[baseline.status][0]
+        verdict_tone = _STATUS_INFO[baseline.status][1]
+    else:
+        verdict_title = "Sin oferta adjudicable hoy — requiere aclaraciones"
+        verdict_tag = "Revisión requerida"
+        verdict_tone = "hold"
+
+    summary_parts: list[str] = []
+    if held_cheaper is not None and savings_amount is not None:
+        lead_note = ""
+        if baseline and baseline.delivery_days is not None and held_cheaper.delivery_days is not None:
+            diff_d = baseline.delivery_days - held_cheaper.delivery_days
+            if diff_d > 0:
+                lead_note = f" y {diff_d} días más rápida"
+        pwr_txt = held_cheaper.reported_power_display or "potencia sin régimen"
+        summary_parts.append(
+            f"<strong>Oferta {e(held_cheaper.quote_label)}</strong> es "
+            f"<span class='mono tone-hold-text'>{e(usd(savings_amount))}</span> <span class='tone-hold-text strong'>más económica</span>{e(lead_note)}, "
+            f"pero reportó <span class='mono'>{e(pwr_txt)}</span> (sin equivalencia a <span class='mono'>{e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</span>)."
         )
-        rows.append(
-            f"<tr class='row-click' data-status='{e(d.status.value)}' data-audit-label='{e(d.quote_label)}' title='Clic para inspeccionar auditoría y citas de Oferta {e(d.quote_label)}'>"
-            f"<td class='c'>{rank_html}</td>"
-            f"<td class='c'><span class='offer-code'>{e(d.quote_label)}</span></td>"
-            f"<td><span class='badge' style='color:{fg};background:{bg};border-color:{bd}'>{e(label)}</span></td>"
-            f"<td class='mono nowrap'>{e(d.reported_power_display or '—')}</td>"
-            f"<td class='mono nowrap'>{e(_comparable_cell(d))}</td>"
-            f"<td class='r mono'><b>{e(usd(d.normalized_price_usd))}</b>{sub_price}</td>"
-            f"<td class='r mono'>{e(usd(d.usd_per_kw_cop) if d.usd_per_kw_cop else '—')}</td>"
-            f"<td class='r mono'>{e((str(d.delivery_days) + ' d') if d.delivery_days is not None else '—')}</td>"
-            f"<td>{e(_warranty_cell(d))}</td>"
-            f"<td class='obs-col'>{e(_notes_cell(d))}</td>"
-            "</tr>"
+    observed_others = [
+        d for d in decisions_sorted
+        if d.status == QuoteStatus.OBSERVED_MISSING_DATA and (held_cheaper is None or d.quote_label != held_cheaper.quote_label)
+    ]
+    for obs in observed_others[:2]:
+        miss_names = ", ".join(FIELD_LABELS_ES.get(m.field, m.field) for m in obs.missing) or "datos comerciales"
+        summary_parts.append(
+            f"<strong>Oferta {e(obs.quote_label)}</strong> cumple potencia "
+            f"(<span class='mono'>{e(usd(obs.normalized_price_usd))}</span>) y solo falta confirmar {e(miss_names)}."
         )
+    dups = [d for d in decisions_sorted if d.status == QuoteStatus.DUPLICATE]
+    if dups:
+        dup_list = ", ".join(f"<span class='mono'>{e(d.quote_label)}</span> (copia de {e(d.duplicate_of or '')})" for d in dups)
+        summary_parts.append(f"Excluida por duplicado <span class='mono'>SHA-256</span>: {dup_list}.")
+    if not summary_parts:
+        summary_parts.append(e(result.recommendation))
+    summary_html = " ".join(summary_parts)
 
-    cards = []
-    for d in result.decisions:
-        label, fg, bg, bd = _STATUS_INFO[d.status]
-        checks = "".join(
-            f"<li><code class='rule-id'>{e(c.rule_id)}</code> "
-            f"<span class='tag' style='color:{_OUTCOME_COLOR[c.outcome][0]};background:{_OUTCOME_COLOR[c.outcome][1]}'>{e(c.outcome.value)}</span> "
-            f"<span>{e(c.detail)}</span></li>"
-            for c in d.rule_checks
-        )
-        cites_items = []
-        for k, v in d.source_citations.items():
-            loc = f"{v.file_name}:L{v.line_number}"
-            if has_sources and v.line_number is not None:
-                loc_html = f"<button type='button' class='cite-btn' data-src-file='{e(v.file_name)}' data-src-line='{v.line_number}'>{e(loc)} ↗</button>"
-            else:
-                loc_html = f"<code>{e(loc)}</code>"
-            cites_items.append(
-                f"<li><code class='field-key'>{e(k)}</code> {loc_html} <span class='excerpt'>«{e(v.raw_excerpt)}»</span></li>"
-            )
-        cards.append(
-            f"<details class='card audit-card' id='audit-{e(d.quote_label)}' open>"
-            f"<summary><div class='audit-sum-left'>"
-            f"<span class='offer-code'>{e(d.quote_label)}</span>"
-            f"<span class='badge' style='color:{fg};background:{bg};border-color:{bd}'>{e(label)}</span>"
-            f"<span class='rationale-line'>{e(d.rationale)}</span>"
-            f"</div></summary>"
-            f"<div class='audit-body'>"
-            f"<div class='audit-meta'>Archivo <code>{e(d.source_file)}</code> · SHA-256 <code class='mono'>{e(d.document_sha256[:16])}…</code> · Fingerprint <code class='mono'>{e(d.content_fingerprint[:12])}…</code></div>"
-            f"<div class='audit-cols'>"
-            f"<div><h4>Reglas evaluadas</h4><ul class='audit-list'>{checks}</ul></div>"
-            f"<div><h4>Trazabilidad a fuente</h4><ul class='audit-list'>{''.join(cites_items)}</ul></div>"
-            f"</div></div></details>"
-        )
+    # Métricas de decisión (3 figuras de negocio, cero telemetría de costo IA aquí)
+    if held_cheaper is not None and savings_amount is not None:
+        kpi1_label = "Ahorro en aclaración"
+        kpi1_val = usd(savings_amount)
+        kpi1_tone = "hold"
+        kpi1_sub = f"Oferta {held_cheaper.quote_label}" + (f" · {held_cheaper.delivery_days} días" if held_cheaper.delivery_days is not None else "")
+    else:
+        kpi1_label = "Requisito mínimo"
+        kpi1_val = f"≥ {es_num(rfq.required_power_value)} {rfq.required_power_unit} {rfq.required_power_regime}"
+        kpi1_tone = "ink"
+        kpi1_sub = "Norma ISO 8528-1 estricta"
 
-    gov_rows = "".join(
-        "<tr>"
-        f"<td class='mono nowrap'><code>{e(a.action_id)}</code></td>"
-        f"<td class='nowrap'><span class='tag role-tag'>{e(a.owner_role)}</span></td>"
-        f"<td class='nowrap'><span class='tag pending-tag'>{e(a.status)}</span></td>"
-        f"<td>{e(a.summary)}</td>"
-        "</tr>"
-        for a in result.pending_approvals
-    ) or "<tr><td colspan='4' class='muted'>Sin acciones pendientes.</td></tr>"
-
-    drafts_parts = []
-    for idx, dr in enumerate(result.drafts):
-        drafts_parts.append(
-            f"<article class='card draft-card'>"
-            f"<div class='draft-head'>"
-            f"<div><div class='draft-kicker'><span class='tag pending-tag'>{e(dr.status)}</span> <span class='mono muted'>{e(dr.draft_id)} · envío automático: deshabilitado</span></div>"
-            f"<h3>{e(dr.subject)}</h3></div>"
-            f"<div class='btn-row'>"
-            f"<button class='btn' type='button' onclick='copyDraft({idx}, this)'>Copiar cuerpo</button>"
-            f"<button class='btn primary' type='button' onclick='downloadEml({idx})'>Descargar .eml</button>"
-            f"</div></div>"
-            f"<div class='mail-headers'>"
-            f"<div><span>Para:</span> <b>{e(dr.supplier_name)}</b> <span class='muted'>[completar destinatario]</span></div>"
-            f"<div><span>Cabeceras:</span> <code>X-Unsent: 1</code> · <code>X-Draft-Status: DRAFT_NOT_SENT</code></div>"
-            f"</div>"
-            f"<pre class='mail-body' id='draft-body-{idx}'>{e(dr.body)}</pre>"
-            f"</article>"
-        )
-    drafts_html = "".join(drafts_parts) or "<div class='card'><p class='muted'>No se requieren consultas adicionales.</p></div>"
-
-    warnings_html = ""
-    if result.warnings:
-        warnings_html = "<div class='card warn-card'><h3>Advertencias de ejecución</h3><ul>" + "".join(f"<li>{e(w)}</li>" for w in result.warnings) + "</ul></div>"
+    dup_count = sum(1 for d in decisions_sorted if d.status == QuoteStatus.DUPLICATE)
+    kpi2_sub = (
+        f"{dup_count} duplicado filtrado por SHA-256"
+        if dup_count == 1
+        else f"{dup_count} duplicados filtrados por SHA-256" if dup_count > 1 else "Sin duplicados detectados"
+    )
+    pending_count = len(result.pending_approvals)
+    draft_count = len(result.drafts)
+    kpi3_sub = (
+        f"{draft_count} consulta{'s' if draft_count != 1 else ''} aislada{'s' if draft_count != 1 else ''} · sin SMTP"
+        if draft_count
+        else "Sin consultas pendientes"
+    )
 
     fx_parts = [
         f"1 {curr} = {es_num(rate, 2)} {rfq.target_currency}"
@@ -294,264 +505,1158 @@ def render_html_report(
         if curr != rfq.target_currency
     ]
     fx_label = ", ".join(fx_parts) if fx_parts else f"Solo {rfq.target_currency}"
+    formatted_utc = _format_utc_es(result.generated_at_utc)
 
-    source_docs_html = _build_source_docs_html(result, source_texts)
+    # Contadores por bucket (<=4 filtros)
+    bucket_counts = {"ALL": len(decisions_sorted), "ELIGIBLE": 0, "ACTION": 0, "EXCLUDED": 0}
+    for d in decisions_sorted:
+        b = _STATUS_BUCKET.get(d.status, "EXCLUDED")
+        bucket_counts[b] += 1
+
+    default_offer_label = decisions_sorted[0].quote_label if decisions_sorted else ""
+
+    # Construir filas de tabla (desktop) y tarjetas (móvil) + metadata JS
+    table_rows: list[str] = []
+    mobile_cards: list[str] = []
+    ui_decisions: list[dict[str, object]] = []
+
+    for idx, d in enumerate(decisions_sorted):
+        st_label, tone, circuit_kind = _STATUS_INFO[d.status]
+        bucket = _STATUS_BUCKET.get(d.status, "EXCLUDED")
+        delta_txt, delta_tone, delta_num = _delta_info(d, baseline)
+        price_sub = _price_sub_html(d)
+        warranty_txt = _warranty_cell(d)
+        is_sel = d.quote_label == default_offer_label
+        is_dup = d.status == QuoteStatus.DUPLICATE
+
+        if d.status == QuoteStatus.DUPLICATE:
+            pwr_sub = f"Duplicado de {d.duplicate_of}"
+        elif d.comparable_power_kw_cop is not None:
+            excess = d.comparable_power_kw_cop - rfq.required_power_value
+            pwr_sub = f"Cumple (+{es_num(excess)} {rfq.required_power_unit})" if excess > 0 else f"Cumple ≥ {es_num(rfq.required_power_value)}"
+        elif d.status == QuoteStatus.REJECTED_UNDER_SPEC:
+            pwr_sub = f"Bajo mínimo ({es_num(rfq.required_power_value)})"
+        else:
+            pwr_sub = "No comparable"
+
+        short_st_label = {
+            QuoteStatus.ELIGIBLE: "Elegible",
+            QuoteStatus.OBSERVED_MISSING_DATA: "Observada",
+            QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: "En aclaración",
+            QuoteStatus.REJECTED_UNDER_SPEC: "Rechazada",
+            QuoteStatus.DUPLICATE: "Duplicado",
+            QuoteStatus.BLOCKED_ERROR: "Bloqueada",
+        }[d.status]
+
+        rule_dots_html: list[str] = []
+        rule_items_js: list[dict[str, str]] = []
+        for chk in d.rule_checks:
+            r_title, r_short = _RULE_TITLES_ES.get(chk.rule_id, (chk.rule_id, chk.rule_id[:1]))
+            out_label, out_tone, out_mark = _OUTCOME_META[chk.outcome]
+            rule_dots_html.append(
+                f"<span class='rule-dot tone-{out_tone}' role='img' aria-label='{e(r_title)}: {e(out_label)}' "
+                f"title='{e(chk.rule_id)} · {e(r_title)}: {e(out_label)} — {e(chk.detail)}'>"
+                f"{_svg_mark(out_mark)}</span>"
+            )
+            rule_items_js.append({
+                "rule_id": chk.rule_id,
+                "title": r_title,
+                "short": r_short,
+                "outcome_label": out_label,
+                "tone": out_tone,
+                "mark": out_mark,
+                "detail": chk.detail,
+            })
+
+        cites_js: list[dict[str, object]] = []
+        first_focus_line: int | None = None
+        for k, ref in d.source_citations.items():
+            if first_focus_line is None and ref.line_number is not None:
+                first_focus_line = ref.line_number
+            if (d.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY and k == "power") or k.startswith("faltante:"):
+                if ref.line_number is not None:
+                    first_focus_line = ref.line_number
+            cites_js.append({
+                "key": k,
+                "label": _citation_label_es(k),
+                "file_name": ref.file_name,
+                "line_number": ref.line_number,
+                "raw_excerpt": ref.raw_excerpt,
+            })
+
+        rank_html = (
+            f"<span class='rank-plate rank-1'>#{d.rank}</span>"
+            if d.rank == 1
+            else (f"<span class='rank-plate'>#{d.rank}</span>" if d.rank is not None else "<span class='rank-dash'>—</span>")
+        )
+        sel_cls = " selected" if is_sel else ""
+        dup_cls = " is-dup" if is_dup else ""
+        price_num = float(d.normalized_price_usd) if d.normalized_price_usd is not None else 9e15
+        unit_num = float(d.usd_per_kw_cop) if d.usd_per_kw_cop is not None else 9e15
+        deliv_num = d.delivery_days if d.delivery_days is not None else 999999
+        deliv_txt = f"{d.delivery_days} d" if d.delivery_days is not None else "—"
+        code_meta = f"{d.quote_code} · " if d.quote_code else ""
+
+        table_rows.append(
+            f"<tr class='cmp-row{sel_cls}{dup_cls}' data-offer='{e(d.quote_label)}' data-bucket='{e(bucket)}' "
+            f"data-status='{e(d.status.value)}' data-sort-priority='{idx}' data-sort-price='{price_num}' "
+            f"data-sort-delta='{delta_num}' data-sort-unit='{unit_num}' data-sort-delivery='{deliv_num}'>"
+            f"<td class='col-offer'>"
+            f"<div class='offer-cell'>"
+            f"{rank_html}"
+            f"<div class='offer-id'>"
+            f"<button type='button' class='offer-btn' data-select-offer='{e(d.quote_label)}' aria-pressed='{'true' if is_sel else 'false'}'>"
+            f"Oferta {e(d.quote_label)}</button>"
+            f"<div class='cell-sub'>{e(d.supplier_name)} · {e(warranty_txt)}</div>"
+            f"</div></div></td>"
+            f"<td class='nowrap'><span class='st-tag tone-{tone}' title='{e(st_label)}'>{_svg_circuit(circuit_kind)}<span>{e(short_st_label)}</span></span></td>"
+            f"<td class='nowrap'><div class='mono strong'>{e(d.reported_power_display or '—')}</div><div class='cell-sub'>{e(pwr_sub)}</div></td>"
+            f"<td class='r nowrap'><div class='mono strong'>{e(usd(d.normalized_price_usd))}</div>"
+            f"{f'<div class=\"cell-sub\">{price_sub}</div>' if price_sub else ''}</td>"
+            f"<td class='r nowrap'><div class='mono strong tone-{delta_tone}-text'>{e(delta_txt)}</div>"
+            f"<div class='cell-sub'>Entrega: <span class='mono'>{e(deliv_txt)}</span></div></td>"
+            f"<td class='c nowrap'><div class='rule-strip'>{''.join(rule_dots_html)}</div></td>"
+            f"</tr>"
+        )
+
+        mobile_cards.append(
+            f"<article class='m-card{sel_cls}{dup_cls}' data-offer='{e(d.quote_label)}' data-bucket='{e(bucket)}' data-status='{e(d.status.value)}'>"
+            f"<div class='m-card-top'>"
+            f"<div class='m-card-id'>{rank_html}<div><div class='m-title'>Oferta {e(d.quote_label)} · {e(d.supplier_name)}</div>"
+            f"<div class='cell-sub mono'>{e(code_meta)}{e(d.source_file)}</div></div></div>"
+            f"<span class='st-tag tone-{tone}'>{_svg_circuit(circuit_kind)}<span>{e(st_label)}</span></span>"
+            f"</div>"
+            f"<div class='m-metrics'>"
+            f"<div><span class='m-lbl'>Precio USD</span><strong class='mono'>{e(usd(d.normalized_price_usd))}</strong>"
+            f"{f'<span class=\"cell-sub\">{price_sub}</span>' if price_sub else ''}</div>"
+            f"<div><span class='m-lbl'>Delta vs #1</span><strong class='mono tone-{delta_tone}-text'>{e(delta_txt)}</strong></div>"
+            f"<div><span class='m-lbl'>Potencia</span><strong class='mono'>{e(d.reported_power_display or '—')}</strong><span class='cell-sub'>{e(pwr_sub)}</span></div>"
+            f"<div><span class='m-lbl'>Entrega / Garantía</span><strong class='mono'>{e(deliv_txt)}</strong><span class='cell-sub'>{e(warranty_txt)}</span></div>"
+            f"</div>"
+            f"<div class='m-card-foot'>"
+            f"<div class='rule-strip'>{''.join(rule_dots_html)}</div>"
+            f"<button type='button' class='m-inspect-btn' data-select-offer='{e(d.quote_label)}' data-open-drawer='1'><span>Inspeccionar evidencia</span>{_ICO_ARROW_R}</button>"
+            f"</div></article>"
+        )
+
+        # Nota contextual dinámica para el inspector (solo si aplica a esta oferta)
+        context_note = ""
+        if d.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY:
+            context_note = (
+                f"Bajo norma ISO 8528-1, el motor no convierte ni asume factor de potencia entre "
+                f"{d.reported_power_display or 'la potencia declarada'} y el requisito "
+                f"{es_num(rfq.required_power_value)} {rfq.required_power_unit} {rfq.required_power_regime}. "
+                f"La oferta permanece retenida hasta recibir confirmación del fabricante."
+            )
+        elif d.status == QuoteStatus.DUPLICATE:
+            dup_reason = "copia exacta byte a byte (mismo SHA-256)" if d.duplicate_type == "EXACT_DOCUMENT" else "contenido comercial equivalente"
+            context_note = f"Excluida automáticamente del ranking por ser {dup_reason} respecto de Oferta {d.duplicate_of}. Se conserva íntegra en auditoría."
+        elif d.status == QuoteStatus.OBSERVED_MISSING_DATA:
+            context_note = "Cumple el requisito técnico mínimo, pero queda observada hasta completar los antecedentes comerciales faltantes mediante consulta HITL."
+
+        dr = draft_by_label.get(d.quote_label)
+        ui_decisions.append({
+            "quote_label": d.quote_label,
+            "supplier_name": d.supplier_name,
+            "quote_code": d.quote_code or "",
+            "source_file": d.source_file,
+            "sha256": d.document_sha256,
+            "fingerprint": d.content_fingerprint,
+            "status": d.status.value,
+            "status_label": st_label,
+            "tone": tone,
+            "circuit": circuit_kind,
+            "rank": d.rank,
+            "rationale": d.rationale,
+            "context_note": context_note,
+            "reported_power": d.reported_power_display or "—",
+            "comparable_power": _comparable_cell(d),
+            "price_usd": usd(d.normalized_price_usd),
+            "price_sub": price_sub,
+            "delta_txt": delta_txt,
+            "delta_tone": delta_tone,
+            "delivery_txt": deliv_txt,
+            "warranty_txt": warranty_txt,
+            "notes_txt": _notes_cell(d),
+            "rules": rule_items_js,
+            "citations": cites_js,
+            "focus_line": first_focus_line,
+            "has_draft": dr is not None,
+            "draft": (
+                {
+                    "draft_id": dr.draft_id,
+                    "supplier_name": dr.supplier_name,
+                    "quote_label": dr.quote_label,
+                    "subject": dr.subject,
+                    "body": dr.body,
+                }
+                if dr is not None
+                else None
+            ),
+        })
+
+    # Cola de gobernanza accionable (enlazada al inspector + checklist local)
+    gov_items: list[str] = []
+    for act in result.pending_approvals:
+        has_dr = act.quote_label in draft_by_label
+        target_tab = "draft" if has_dr else "rules"
+        cta_txt = f"Abrir borrador {act.quote_label}" if has_dr else f"Inspeccionar oferta {act.quote_label}"
+        gov_items.append(
+            f"<div class='gov-row' data-gov-id='{e(act.action_id)}'>"
+            f"<label class='gov-check'>"
+            f"<input type='checkbox' class='gov-cb' data-gov-check='{e(act.action_id)}' aria-label='Marcar {e(act.action_id)} como revisada'/>"
+            f"<span class='gov-code mono'>{e(act.action_id)}</span>"
+            f"</label>"
+            f"<div class='gov-main'>"
+            f"<div class='gov-role-line'><span class='gov-role'>{e(act.owner_role)}</span></div>"
+            f"<div class='gov-text'>{e(act.summary)}</div>"
+            f"</div>"
+            f"<button type='button' class='link-btn gov-cta' data-select-offer='{e(act.quote_label)}' data-inspector-tab='{target_tab}' data-open-drawer='1'><span>{e(cta_txt)}</span>{_ICO_ARROW_R}</button>"
+            f"</div>"
+        )
+    gov_html = "".join(gov_items) or "<p class='muted'>Sin acciones de aprobación pendientes.</p>"
+
+    # Notas dinámicas de criterio técnico (cero hardcodeo del caso ficticio)
+    method_notes: list[str] = [
+        f"<strong>Potencia ISO 8528-1:</strong> requisito mínimo <span class='mono'>≥ {e(es_num(rfq.required_power_value))} {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</span>. No se convierten unidades ni regímenes distintos sin ficha del fabricante.",
+        f"<strong>Normalización cambiaria:</strong> <span class='mono'>{e(fx_label)}</span> ({e(rfq.exchange_rate_note or 'tasa configurada en la RFQ')}), calculada con aritmética exacta <span class='mono'>Decimal</span>.",
+        f"<strong>Deduplicación y trazabilidad:</strong> cada documento recibe huella <span class='mono'>SHA-256</span> y cita de archivo y línea antes de calcular el ranking (prioridad: completas → menor precio total → menor plazo; <span class='mono'>USD/kW</span> es informativo).",
+    ]
+
+    warnings_html = ""
+    if result.warnings:
+        warnings_html = (
+            "<div class='panel-box warn-panel' role='alert'>"
+            "<h3>Advertencias de ejecución</h3><ul>"
+            + "".join(f"<li>{e(w)}</li>" for w in result.warnings)
+            + "</ul></div>"
+        )
+
+    # Pre-render del Inspector inicial (para SSR / print / no-JS)
+    default_insp = ui_decisions[0] if ui_decisions else None
+    if default_insp:
+        insp_init_title = f"Oferta {default_insp['quote_label']} · {default_insp['supplier_name']}"
+        insp_init_badge = f"<span class='st-tag tone-{default_insp['tone']}'>{e(str(default_insp['status_label']))}</span>"
+        insp_init_meta = f"{default_insp['source_file']} · SHA-256 {str(default_insp['sha256'])[:16]}…"
+    else:
+        insp_init_title = "Inspector de evidencia"
+        insp_init_badge = ""
+        insp_init_meta = "Selecciona una cotización para auditar."
+
+    # Resumen imprimible de auditoría (solo visible en @media print)
+    print_audit_blocks: list[str] = []
+    for d in decisions_sorted:
+        st_label, _, _ = _STATUS_INFO[d.status]
+        r_lines = "".join(
+            f"<li><strong>{e(c.rule_id)}</strong> [{e(_OUTCOME_META[c.outcome][0])}] — {e(c.detail)}</li>"
+            for c in d.rule_checks
+        )
+        c_lines = "".join(
+            f"<li><strong>{e(_citation_label_es(k))}</strong> ({e(ref.file_name)}:L{ref.line_number}) «{e(ref.raw_excerpt)}»</li>"
+            for k, ref in d.source_citations.items()
+        )
+        print_audit_blocks.append(
+            f"<div class='print-offer'><h3>Oferta {e(d.quote_label)} — {e(d.supplier_name)} ({e(st_label)})</h3>"
+            f"<p>{e(d.rationale)}</p>"
+            f"<p class='mono'>Archivo: {e(d.source_file)} · SHA-256: {e(d.document_sha256)}</p>"
+            f"<ul>{r_lines}</ul><ul>{c_lines}</ul></div>"
+        )
+
+    source_docs_html = _build_source_docs_html(decisions_sorted, source_texts)
     audit_json_raw = result.model_dump_json(indent=2)
     audit_json_safe = audit_json_raw.replace("</", "<\\/")
-    sources_tab_btn = (
-        f"<button class='tab' type='button' data-tab='fuentes'>4. Documentos fuente ({len(source_texts or {})})</button>"
+    sources_json_safe = json.dumps(source_texts or {}, ensure_ascii=False).replace("</", "<\\/")
+    ui_meta_safe = json.dumps(
+        {
+            "rfq_id": rfq.rfq_id,
+            "default_offer": default_offer_label,
+            "decisions": ui_decisions,
+            "has_sources": has_sources,
+        },
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
+
+    sources_view_btn = (
+        f"<button type='button' class='view-tab' role='tab' id='vtab-fuentes' aria-selected='false' aria-controls='view-fuentes' tabindex='-1' data-view='fuentes'>"
+        f"Fuentes ({len(source_texts or {})})</button>"
         if has_sources
         else ""
     )
-    json_tab_num = "5" if has_sources else "4"
 
-    # Contadores para filtros
-    status_counts: dict[str, int] = {}
-    for d in result.decisions:
-        status_counts[d.status.value] = status_counts.get(d.status.value, 0) + 1
+    footer_right = (
+        "<span>Caso demostrativo ficticio · "
+        "<a href='https://github.com/berriosb/quote-evaluator' target='_blank' rel='noopener'>GitHub</a> · "
+        "<a href='https://github.com/berriosb/quote-evaluator/blob/main/docs/DECISIONES.md' target='_blank' rel='noopener'>Seguridad y arquitectura</a></span>"
+        if is_demo
+        else f"<span class='mono'>Motor {e(result.extractor_mode)} · LLM: {result.llm_calls_made} (caché {result.llm_cache_hits}) · Costo IA: USD {e(str(result.estimated_total_llm_cost_usd))}</span>"
+    )
 
     return f"""<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quote Evaluator — {e(rfq.rfq_id)}</title>
-<meta name="description" content="Evaluación auditable de cotizaciones de generadores industriales con trazabilidad a fuente, reglas ISO 8528-1 sin alucinaciones y borradores HITL.">
+<meta name="description" content="Mesa auditable de evaluación de cotizaciones industriales con trazabilidad por línea, norma ISO 8528-1 y control humano (HITL).">
+<link rel="icon" type="image/svg+xml" href="{_FAVICON_DATA_URI}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
  :root{{
-  --canvas:#F5F4F0; --surface:#FFFFFF; --surface-sub:#FAFAF8; --surface-head:#F1EFEA;
-  --border:#E4E1D9; --border-strong:#D0CCC1;
-  --ink:#14171A; --ink-sec:#3C424B; --muted:#666D77;
-  --teal:#0E6B5E; --teal-bg:#E6F4F1; --teal-bd:#B5DFD7;
-  --amber:#9A4D08; --amber-bg:#FEF5E7; --amber-bd:#F6D7A7;
-  --red:#A61D24; --red-bg:#FDF0F0;
-  --mono:'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --sans:'IBM Plex Sans', system-ui, -apple-system, Segoe UI, sans-serif;
-  --shadow:0 1px 2px rgba(20,23,26,.04), 0 4px 12px rgba(20,23,26,.03);
+  --ground:#EEF2F6;
+  --surface:#FFFFFF;
+  --surface-2:#F8FAFC;
+  --surface-3:#F1F5F9;
+  --header-bg:#102338;
+  --header-fg:#F8FAFC;
+  --header-muted:#B8CBE0;
+  --border:#CBD5E1;
+  --border-soft:#E2E8F0;
+  --ink:#0F172A;
+  --ink-2:#334155;
+  --muted:#4B5B6D;
+  --action:#1B56D6;
+  --action-hover:#1443AD;
+  --action-soft:#EBF2FF;
+  --ok:#0B6B53;
+  --ok-bg:#E6F6F1;
+  --hold:#312E81;
+  --hold-bg:#EEF2FF;
+  --warn:#92400E;
+  --warn-bg:#FEF3C7;
+  --err:#991B1B;
+  --err-bg:#FEE2E2;
+  --dup:#475569;
+  --dup-bg:#F1F5F9;
+  --radius:4px;
+  --shadow:0 1px 2px rgba(15,23,42,.05);
+  --display:'Barlow', system-ui, -apple-system, sans-serif;
+  --sans:'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
  }}
  *{{box-sizing:border-box}}
- body{{font-family:var(--sans);margin:0;background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5}}
- .site-header{{background:var(--surface);border-bottom:1px solid var(--border)}}
- .header-inner{{max-width:1240px;margin:0 auto;padding:22px 24px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}}
- .eyebrow{{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);font-weight:600;margin-bottom:4px}}
- h1{{margin:0;font-size:24px;font-weight:700;letter-spacing:-0.02em;line-height:1.2}}
- .subtitle{{margin-top:4px;color:var(--muted);font-size:13px}}
- .header-actions{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
- .status-chip{{font-family:var(--mono);font-size:11.5px;font-weight:500;padding:5px 10px;border-radius:6px;background:var(--surface-sub);border:1px solid var(--border);color:var(--ink-sec)}}
- .repo-link{{font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none;padding:6px 12px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);transition:background .15s,border-color .15s}}
- .repo-link:hover{{background:var(--surface-head);border-color:var(--ink)}}
-
- main{{max-width:1240px;margin:0 auto;padding:24px 24px 64px}}
- h2{{margin:26px 0 12px;font-size:15.5px;font-weight:700;letter-spacing:-0.01em;color:var(--ink)}}
- h3{{margin:0 0 4px;font-size:15px;font-weight:600}}
- h4{{margin:0 0 8px;font-size:12px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}}
- .muted{{color:var(--muted);font-size:12.5px}}
- .mono{{font-family:var(--mono);font-variant-numeric:tabular-nums}}
-
- .exec-summary{{background:var(--surface);border:1px solid var(--border);border-left:3.5px solid var(--teal);border-radius:10px;padding:16px 20px;box-shadow:var(--shadow);margin-bottom:16px}}
- .exec-label{{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);margin-bottom:5px}}
- .exec-summary p{{margin:0;font-size:14px;color:var(--ink);line-height:1.6}}
-
- .kpi-grid{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}}
- .kpi{{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;box-shadow:var(--shadow)}}
- .kpi-label{{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}}
- .kpi-val{{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}}
- .kpi-sub{{font-size:12px;color:var(--muted);margin-top:2px}}
-
- .tabs{{display:flex;gap:4px;border-bottom:1px solid var(--border-strong);margin-bottom:18px;overflow-x:auto}}
- .tab{{appearance:none;background:none;border:none;border-bottom:2px solid transparent;padding:10px 14px;font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s}}
- .tab:hover{{color:var(--ink)}}
- .tab.active{{color:var(--ink);border-bottom-color:var(--teal)}}
- .panel{{display:none;animation:fadeIn .18s ease}} .panel.active{{display:block}}
- @keyframes fadeIn{{from{{opacity:0;transform:translateY(3px)}}to{{opacity:1;transform:none}}}}
-
- .toolbar{{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}}
- .filters{{display:flex;gap:6px;flex-wrap:wrap}}
- .chip{{appearance:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-sec);padding:5px 11px;border-radius:999px;font-family:var(--sans);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}}
- .chip:hover{{border-color:var(--ink);color:var(--ink)}}
- .chip.active{{background:var(--ink);color:#fff;border-color:var(--ink)}}
-
- .table-wrap{{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}}
- table{{width:100%;border-collapse:collapse;font-size:13px}}
- th,td{{padding:10px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}}
- tbody tr:last-child td{{border-bottom:none}}
- th{{background:var(--surface-head);font-weight:600;font-size:12px;color:var(--ink-sec);white-space:nowrap}}
- .row-click{{cursor:pointer;transition:background .12s}}
- .row-click:hover{{background:#F8F7F4}}
- .c{{text-align:center}} .r{{text-align:right;white-space:nowrap}} .nowrap{{white-space:nowrap}}
- .obs-col{{min-width:190px;font-size:12.5px;color:var(--ink-sec)}}
- .rank-badge{{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:600;background:var(--surface-head);color:var(--ink)}}
- .rank-1{{background:var(--teal);color:#fff}}
- .offer-code{{display:inline-flex;align-items:center;justify-content:center;min-width:28px;padding:2px 7px;border-radius:6px;font-family:var(--mono);font-size:12.5px;font-weight:600;background:var(--surface-head);border:1px solid var(--border);color:var(--ink)}}
- .badge{{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid transparent}}
- .tag{{display:inline-block;padding:2px 7px;border-radius:5px;font-family:var(--mono);font-size:11px;font-weight:600;white-space:nowrap}}
- .role-tag{{color:#1E3A5F;background:#EAF1F8}}
- .pending-tag{{color:var(--amber);background:var(--amber-bg)}}
-
- .note-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}}
- .note-box{{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;font-size:13px;color:var(--ink-sec)}}
- .note-box strong{{color:var(--ink);display:block;margin-bottom:4px;font-size:13px}}
-
- .card{{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:15px 18px;margin-bottom:12px;box-shadow:var(--shadow)}}
- .audit-card summary{{cursor:pointer;list-style:none}}
- .audit-card summary::-webkit-details-marker{{display:none}}
- .audit-sum-left{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
- .rationale-line{{font-size:13.5px;color:var(--ink-sec);flex:1;min-width:240px}}
- .audit-body{{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}}
- .audit-meta{{font-size:12px;color:var(--muted);margin-bottom:12px}}
- .audit-cols{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
- .audit-list{{margin:0;padding-left:0;list-style:none}}
- .audit-list li{{margin-bottom:7px;font-size:13px;color:var(--ink-sec);display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}}
- .rule-id,.field-key{{font-family:var(--mono);font-size:11.5px;background:var(--surface-head);padding:2px 6px;border-radius:4px;color:var(--ink)}}
- .cite-btn{{appearance:none;border:1px solid var(--teal-bd);background:var(--teal-bg);color:var(--teal);font-family:var(--mono);font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:4px;cursor:pointer;transition:background .15s}}
- .cite-btn:hover{{background:#d2ece6}}
- .excerpt{{color:var(--muted);font-size:12.5px}}
-
- .hitl-banner{{background:var(--amber-bg);border:1px solid var(--amber-bd);color:#783B05;border-radius:10px;padding:12px 16px;font-size:13px;margin-bottom:14px}}
- .draft-head{{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}}
- .draft-kicker{{display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}}
- .mail-headers{{background:var(--surface-sub);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:12.5px;margin-bottom:10px;display:grid;gap:4px}}
- .mail-headers span:first-child{{color:var(--muted);font-weight:600;margin-right:4px}}
- .mail-body{{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;line-height:1.6;background:var(--surface-sub);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin:0;color:var(--ink)}}
- .btn-row{{display:flex;gap:8px;flex-wrap:wrap}}
- .btn{{appearance:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:7px;font-family:var(--sans);font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}}
- .btn:hover{{background:var(--surface-head)}}
- .btn.primary{{background:var(--ink);color:#fff;border-color:var(--ink)}}
- .btn.primary:hover{{background:#2A3038}}
-
- .src-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
- .src-card{{padding:0;overflow:hidden}}
- .src-head{{padding:10px 14px;background:var(--surface-head);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}}
- .file-title{{font-family:var(--mono);font-weight:600;font-size:12.5px;background:none;padding:0}}
- .src-body{{padding:8px 0;font-family:var(--mono);font-size:12.5px}}
- .src-line{{display:grid;grid-template-columns:36px 1fr;padding:2px 12px;transition:background .25s}}
- .src-line.cited{{background:#F2FAF8}}
- .src-line.flash{{background:#FDE68A !important}}
- .ln{{color:var(--muted);user-select:none;text-align:right;padding-right:12px}}
- .lc{{white-space:pre-wrap;color:var(--ink)}}
-
- .json-pre{{background:#16191D;color:#E6E9EE;border-radius:8px;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.55;max-height:600px;overflow:auto;margin:10px 0 0}}
- code{{font-family:var(--mono);background:var(--surface-head);padding:1px 5px;border-radius:4px;font-size:12px}}
-
- footer{{max-width:1240px;margin:0 auto;padding:18px 24px 36px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}}
- footer a{{color:var(--ink-sec);text-decoration:none;font-weight:500}} footer a:hover{{text-decoration:underline}}
-
- @media (max-width:960px){{
-  .kpi-grid,.audit-cols,.note-grid,.src-grid{{grid-template-columns:1fr}}
-  .header-inner,main{{padding-left:16px;padding-right:16px}}
+ html{{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#94A3B8 #EEF2F6}}
+ ::selection{{background:#DBEAFE;color:#0F172A}}
+ body{{
+  margin:0;
+  font-family:var(--sans);
+  font-size:14px;
+  line-height:1.5;
+  color:var(--ink);
+  background:var(--ground);
+  -webkit-font-smoothing:antialiased;
+  caret-color:var(--action);
  }}
-</style></head>
+ .sr-only{{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0;
+ }}
+ .mono{{font-family:var(--mono);font-variant-numeric:tabular-nums}}
+ .strong{{font-weight:600;color:var(--ink)}}
+ .muted{{color:var(--muted)}}
+ .nowrap{{white-space:nowrap}}
+ .r{{text-align:right}}
+ .c{{text-align:center}}
+ .ico{{flex-shrink:0;display:inline-block;vertical-align:middle}}
+
+ :focus-visible{{outline:2px solid var(--action);outline-offset:2px}}
+
+ /* Top Steel-Navy Shell Header */
+ .top-bar{{
+  background:var(--header-bg);
+  color:var(--header-fg);
+  border-bottom:1px solid #0B1929;
+  position:sticky;
+  top:0;
+  z-index:30;
+ }}
+ .top-inner{{
+  max-width:1440px;
+  margin:0 auto;
+  padding:12px 24px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+ }}
+ .brand-wrap{{display:flex;align-items:center;gap:12px;min-width:0}}
+ .brand-mark{{color:#7DD3FC;flex-shrink:0}}
+ .brand-copy{{min-width:0}}
+ .title-line{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
+ h1{{
+  margin:0;
+  font-family:var(--display);
+  font-size:22px;
+  font-weight:700;
+  letter-spacing:-0.015em;
+  line-height:1.2;
+  color:var(--header-fg);
+  text-wrap:balance;
+ }}
+ h2{{text-wrap:balance}}
+ .rfq-code{{
+  font-family:var(--mono);
+  font-size:12px;
+  font-weight:500;
+  padding:2px 8px;
+  border-radius:var(--radius);
+  background:rgba(148,163,184,.18);
+  color:#E2E8F0;
+  white-space:nowrap;
+ }}
+ .meta-line{{
+  margin-top:3px;
+  font-size:12.5px;
+  color:var(--header-muted);
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 12px;
+ }}
+ .top-right{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
+
+ /* View Switcher (3 WAI-ARIA tabs inside top bar) */
+ .view-tabs{{
+  display:inline-flex;
+  background:rgba(15,23,42,.38);
+  padding:3px;
+  border-radius:var(--radius);
+  border:1px solid rgba(148,163,184,.25);
+  gap:2px;
+ }}
+ .view-tab{{
+  appearance:none;
+  border:none;
+  background:transparent;
+  color:var(--header-muted);
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:600;
+  padding:6px 11px;
+  border-radius:3px;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .14s ease,color .14s ease;
+ }}
+ .view-tab:hover{{color:#FFFFFF;background:rgba(255,255,255,.08)}}
+ .view-tab[aria-selected="true"]{{background:var(--action);color:#FFFFFF}}
+
+ .hdr-actions{{display:flex;align-items:center;gap:8px}}
+ .hdr-btn{{
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:7px 11px;
+  border-radius:var(--radius);
+  border:1px solid rgba(184,203,224,.35);
+  background:rgba(255,255,255,.06);
+  color:#F8FAFC;
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:600;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .14s ease,border-color .14s ease;
+ }}
+ .hdr-btn:hover{{background:rgba(255,255,255,.14);border-color:#CBD5E1}}
+
+ /* Main Shell */
+ main{{max-width:1440px;margin:0 auto;padding:18px 24px 48px}}
+ .view-panel{{display:none}}
+ .view-panel.active{{display:block}}
+
+ /* Asymmetric Executive Decision Strip (60/40) */
+ .decision-strip{{
+  display:grid;
+  grid-template-columns:minmax(0,7fr) minmax(0,5fr);
+  gap:14px;
+  margin-bottom:18px;
+  align-items:stretch;
+ }}
+ .panel-box{{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+ }}
+ .verdict-box{{padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}}
+ .verdict-head{{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}}
+ .verdict-head h2{{
+  margin:0;
+  font-family:var(--display);
+  font-size:19px;
+  font-weight:700;
+  letter-spacing:-0.015em;
+  color:var(--ink);
+ }}
+ .verdict-copy{{margin:0;font-size:13.5px;line-height:1.58;color:var(--ink-2);max-width:66ch}}
+ .verdict-actions{{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:4px}}
+
+ .kpi-strip{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+ .kpi-tile{{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:14px 15px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:4px;
+ }}
+ .kpi-lbl{{font-size:12px;font-weight:600;color:var(--muted)}}
+ .kpi-val{{font-family:var(--sans);font-size:18px;font-weight:700;color:var(--ink);line-height:1.25}}
+ .kpi-val .kpi-denom{{font-family:var(--sans);font-size:13px;font-weight:500;color:var(--muted)}}
+ .kpi-val .kpi-unit{{font-family:var(--sans);font-size:15px;font-weight:600}}
+ .kpi-sub{{font-size:12px;color:var(--muted)}}
+
+ /* Split-Pane Workbench */
+ .workbench{{
+  display:grid;
+  grid-template-columns:minmax(0,1.72fr) minmax(380px,1fr);
+  gap:16px;
+  align-items:start;
+ }}
+ .left-col{{min-width:0;display:flex;flex-direction:column;gap:16px}}
+
+ /* Toolbar & Filters */
+ .table-bar{{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}}
+ .section-title{{margin:0;font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--ink)}}
+ .filter-group{{display:flex;flex-wrap:wrap;gap:6px}}
+ .flt-btn{{
+  appearance:none;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--ink-2);
+  padding:6px 11px;
+  border-radius:var(--radius);
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:600;
+  cursor:pointer;
+  transition:background .12s ease,border-color .12s ease,color .12s ease;
+ }}
+ .flt-btn:hover{{border-color:var(--action);color:var(--action)}}
+ .flt-btn[aria-pressed="true"]{{background:var(--action);border-color:var(--action);color:#FFFFFF}}
+
+ /* Comparison Table */
+ .table-shell{{overflow-x:auto}}
+ table.cmp-table{{width:100%;border-collapse:collapse;font-size:13px}}
+ table.cmp-table caption{{
+  text-align:left;
+  font-size:12px;
+  color:var(--muted);
+  padding:10px 14px;
+  background:var(--surface-2);
+  border-bottom:1px solid var(--border-soft);
+  white-space:normal;
+ }}
+ table.cmp-table thead th{{
+  background:var(--surface-2);
+  border-bottom:1px solid var(--border);
+  padding:9px 8px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  text-align:left;
+  white-space:nowrap;
+ }}
+ table.cmp-table thead th.r{{text-align:right}}
+ table.cmp-table thead th.c{{text-align:center}}
+ .th-key{{display:block;font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.06em;margin-top:1px}}
+ .sort-btn{{
+  appearance:none;
+  background:none;
+  border:none;
+  padding:0;
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+ }}
+ .sort-btn:hover{{color:var(--action)}}
+ .sort-btn[data-active="true"]{{color:var(--ink)}}
+ .sort-ico path{{opacity:.38;transition:opacity .12s ease}}
+ th[aria-sort="ascending"] .sort-ico .sort-up,
+ th[aria-sort="descending"] .sort-ico .sort-dn{{opacity:1;color:var(--action)}}
+ table.cmp-table tbody td{{
+  padding:10px 8px;
+  border-bottom:1px solid var(--border-soft);
+  vertical-align:top;
+ }}
+ table.cmp-table tbody tr:last-child td{{border-bottom:none}}
+ .cmp-row{{cursor:pointer;transition:background .12s ease}}
+ .cmp-row:hover{{background:var(--surface-2)}}
+ .cmp-row.selected{{background:var(--action-soft)}}
+ .cmp-row.selected td{{box-shadow:inset 0 1px 0 #93C5FD,inset 0 -1px 0 #93C5FD}}
+ .cmp-row.selected .rank-plate{{background:var(--action);color:#FFFFFF}}
+ .cmp-row.selected .offer-btn{{color:var(--action)}}
+ .cmp-row.is-dup{{background:#F4F6F9;filter:grayscale(1)}}
+ .cmp-row.is-dup .offer-btn,.cmp-row.is-dup .strong{{color:#334155}}
+ .cmp-row.is-dup.selected{{background:var(--action-soft);filter:none}}
+
+ .col-offer{{padding-left:10px !important}}
+ .offer-cell{{display:flex;align-items:flex-start;gap:8px}}
+ .rank-plate{{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:26px;height:22px;padding:0 5px;border-radius:3px;
+  font-family:var(--mono);font-size:12px;font-weight:700;
+  background:var(--surface-3);color:var(--ink);flex-shrink:0;
+  transition:background .12s ease,color .12s ease;
+ }}
+ .rank-plate.rank-1{{background:var(--ink);color:#FFFFFF}}
+ .rank-dash{{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;color:var(--muted);font-family:var(--mono)}}
+ .offer-id{{min-width:0}}
+ .offer-btn{{
+  appearance:none;background:none;border:none;padding:0;margin:0;
+  text-align:left;font-family:var(--sans);font-size:13px;font-weight:700;
+  color:var(--ink);cursor:pointer;line-height:1.3;white-space:nowrap;
+ }}
+ .offer-btn:hover{{color:var(--action);text-decoration:underline;text-underline-offset:3px}}
+ .cell-sub{{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}}
+
+ /* Status & Tone Tokens */
+ .st-tag{{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 9px;border-radius:var(--radius);
+  font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;
+ }}
+ .tone-ok{{color:var(--ok);background:var(--ok-bg)}}
+ .tone-hold{{color:var(--hold);background:var(--hold-bg)}}
+ .tone-warn{{color:var(--warn);background:var(--warn-bg)}}
+ .tone-err{{color:var(--err);background:var(--err-bg)}}
+ .tone-dup{{color:var(--dup);background:var(--dup-bg)}}
+ .tone-ok-text{{color:var(--ok)}}
+ .tone-hold-text{{color:var(--hold)}}
+ .tone-warn-text{{color:var(--warn)}}
+ .tone-err-text{{color:var(--err)}}
+ .tone-muted-text{{color:var(--muted)}}
+ .tone-ink-text{{color:var(--ink)}}
+
+ /* Compact 4-Cell Rule Strip */
+ .rule-strip{{display:inline-flex;align-items:center;gap:3px}}
+ .rule-dot{{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:21px;height:21px;padding:3px;border-radius:3px;
+ }}
+ .empty-row td{{padding:22px 16px;text-align:center;color:var(--muted)}}
+
+ /* Mobile Quote Cards (hidden on desktop) */
+ .mobile-cards{{display:none;flex-direction:column;gap:10px}}
+ .m-card{{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);
+ }}
+ .m-card.selected{{border-color:var(--action);background:var(--action-soft)}}
+ .m-card.is-dup{{background:#F4F6F9;filter:grayscale(1)}}
+ .m-card.is-dup.selected{{background:var(--action-soft);filter:none}}
+ .m-card-top{{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}}
+ .m-card-id{{display:flex;align-items:flex-start;gap:8px}}
+ .m-title{{font-weight:700;font-size:14px;color:var(--ink)}}
+ .m-metrics{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:10px;border-top:1px solid var(--border-soft)}}
+ .m-metrics>div{{display:flex;flex-direction:column;gap:2px}}
+ .m-lbl{{font-size:12px;color:var(--muted)}}
+ .m-card-foot{{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border-soft)}}
+ .m-inspect-btn{{
+  appearance:none;border:none;background:var(--action);color:#FFFFFF;
+  font-family:var(--sans);font-size:13px;font-weight:600;
+  padding:10px 14px;border-radius:var(--radius);cursor:pointer;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px;
+ }}
+ .m-inspect-btn:hover{{background:var(--action-hover)}}
+
+ /* Governance Queue */
+ .gov-box{{padding:16px 18px}}
+ .gov-head{{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}}
+ .gov-head h2{{margin:0;font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--ink)}}
+ .gov-meta{{font-size:12px;color:var(--muted)}}
+ .gov-row{{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:12px;
+  padding:12px 0;border-top:1px solid var(--border-soft);
+ }}
+ .gov-row.is-done .gov-text{{text-decoration:line-through;color:var(--muted)}}
+ .gov-check{{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;padding-top:2px}}
+ .gov-cb{{width:16px;height:16px;accent-color:var(--action);cursor:pointer}}
+ .gov-code{{font-size:12px;font-weight:600;color:var(--ink)}}
+ .gov-main{{min-width:0;font-size:13px;color:var(--ink-2);line-height:1.48}}
+ .gov-role-line{{margin-bottom:4px}}
+ .gov-role{{
+  display:inline-block;font-size:12px;font-weight:600;
+  color:var(--ink);background:var(--surface-3);padding:2px 7px;border-radius:3px;
+ }}
+ .link-btn{{
+  appearance:none;background:none;border:none;padding:4px 2px;
+  font-family:var(--sans);font-size:12.5px;font-weight:600;
+  color:var(--action);cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:5px;
+  text-decoration:underline;text-underline-offset:3px;
+ }}
+ .link-btn:hover{{color:var(--action-hover)}}
+
+ /* Collapsible Method Criteria Bar */
+ .method-note{{padding:12px 16px}}
+ .method-note summary{{
+  cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-2);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;
+ }}
+ .method-note summary::-webkit-details-marker{{display:none}}
+ .chev-ico{{color:var(--muted);transition:transform .16s ease}}
+ .method-note[open] .chev-ico{{transform:rotate(180deg)}}
+ .method-list{{margin:10px 0 0;padding-left:18px;display:grid;gap:6px;font-size:13px;color:var(--ink-2);max-width:66ch}}
+
+ /* Contextual Split-Pane Evidence Inspector (Right Column) */
+ .inspector{{
+  position:sticky;
+  top:76px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+ }}
+ .insp-head{{
+  background:var(--surface-2);
+  border-bottom:1px solid var(--border);
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+ }}
+ .insp-back{{
+  display:none;
+  appearance:none;
+  background:none;
+  border:none;
+  padding:4px 0;
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:600;
+  color:var(--action);
+  cursor:pointer;
+  align-self:flex-start;
+ }}
+ .insp-title-row{{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}}
+ .insp-title-row h2{{margin:0;font-family:var(--display);font-size:16px;font-weight:700;color:var(--ink)}}
+ .insp-meta-row{{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}}
+ .insp-tabs{{
+  display:flex;
+  gap:4px;
+  padding:0 14px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+ }}
+ .insp-tab{{
+  appearance:none;
+  background:none;
+  border:none;
+  border-bottom:2px solid transparent;
+  padding:11px 10px;
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:600;
+  color:var(--muted);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:color .12s ease,border-color .12s ease;
+ }}
+ .insp-tab:hover{{color:var(--ink)}}
+ .insp-tab[aria-selected="true"]{{color:var(--action);border-bottom-color:var(--action)}}
+ .insp-body{{padding:16px;display:flex;flex-direction:column;gap:14px}}
+ .insp-subpanel{{display:none;flex-direction:column;gap:14px}}
+ .insp-subpanel.active{{display:flex}}
+ .insp-section-hd{{
+  margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.04em;color:var(--muted);
+ }}
+ .rationale-box{{
+  margin:0;font-size:13.5px;line-height:1.55;color:var(--ink);max-width:64ch;
+ }}
+ .context-callout{{
+  padding:11px 13px;border-radius:var(--radius);font-size:12.5px;line-height:1.5;
+  background:var(--surface-2);border:1px solid var(--border-soft);color:var(--ink-2);max-width:64ch;
+ }}
+ .rule-list{{margin:0;padding:0;list-style:none;border-top:1px solid var(--border-soft)}}
+ .rule-item{{
+  display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;
+  padding:10px 0;border-bottom:1px solid var(--border-soft);
+ }}
+ .rule-item-head{{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}}
+ .rule-code{{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink)}}
+ .rule-detail{{margin-top:3px;font-size:12.5px;line-height:1.5;color:var(--ink-2);max-width:60ch}}
+
+ .cite-list{{margin:0;padding:0;list-style:none;display:grid;gap:8px}}
+ .cite-item{{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px}}
+ .cite-field{{font-weight:600;color:var(--ink)}}
+ .cite-btn{{
+  appearance:none;border:1px solid #BFDBFE;background:var(--action-soft);color:var(--action);
+  font-family:var(--mono);font-size:12px;font-weight:600;
+  padding:3px 9px;border-radius:var(--radius);cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;
+  transition:background .12s ease,border-color .12s ease;
+ }}
+ .cite-btn:hover{{background:#DBEAFE;border-color:var(--action)}}
+ .cite-excerpt{{color:var(--muted)}}
+
+ /* Source Viewer (inside Inspector & Full View) */
+ .src-box{{
+  border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
+  font-family:var(--mono);font-size:12.5px;background:var(--surface);
+ }}
+ .src-line{{
+  display:grid;grid-template-columns:46px 1fr;padding:4px 12px;
+  border-bottom:1px solid var(--border-soft);transition:background .15s ease;
+ }}
+ .src-line:last-child{{border-bottom:none}}
+ .src-line.cited{{background:var(--ok-bg)}}
+ .src-line.focused{{background:var(--warn-bg)}}
+ .ln{{
+  color:var(--muted);user-select:none;display:inline-flex;align-items:center;
+  justify-content:flex-end;gap:5px;padding-right:12px;font-variant-numeric:tabular-nums;
+ }}
+ .src-line.cited .ln{{color:var(--ok);font-weight:600}}
+ .src-line.focused .ln{{color:#1E293B;font-weight:700}}
+ .ln-dot{{width:6px;height:6px;border-radius:999px;background:currentColor;display:inline-block;flex-shrink:0}}
+ .lc{{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}}
+
+ /* HITL Draft Editor inside Inspector */
+ .hitl-notice{{
+  padding:11px 13px;border-radius:var(--radius);
+  background:var(--warn-bg);color:var(--warn);font-size:12.5px;line-height:1.48;
+ }}
+ .draft-fields{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
+ .draft-fields .full{{grid-column:1 / -1}}
+ .field-lbl{{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:4px}}
+ .field-input{{
+  width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);
+  font-family:var(--sans);font-size:13px;color:var(--ink);background:var(--surface);
+ }}
+ .field-input:focus{{border-color:var(--action)}}
+ .draft-guard{{
+  padding:9px 12px;border-radius:var(--radius);font-size:12px;
+  background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;
+ }}
+ .mail-subj{{font-size:13px;font-weight:600;color:var(--ink);padding:8px 10px;background:var(--surface-2);border:1px solid var(--border-soft);border-radius:var(--radius)}}
+ .mail-body{{
+  margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surface-2);font-family:var(--sans);font-size:13px;line-height:1.58;
+  white-space:pre-wrap;color:var(--ink);max-width:66ch;
+ }}
+ .btn-row{{display:flex;gap:8px;flex-wrap:wrap}}
+ .btn{{
+  appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--ink);
+  padding:8px 13px;border-radius:var(--radius);font-family:var(--sans);font-size:12.5px;font-weight:600;
+  display:inline-flex;align-items:center;gap:6px;
+  cursor:pointer;transition:background .12s ease,border-color .12s ease;
+ }}
+ .btn:hover{{background:var(--surface-3);border-color:var(--muted)}}
+ .btn.primary{{background:var(--action);border-color:var(--action);color:#FFFFFF}}
+ .btn.primary:hover{{background:var(--action-hover)}}
+ .mini-btn{{
+  appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);
+  padding:4px 8px;border-radius:var(--radius);font-family:var(--mono);font-size:12px;
+  display:inline-flex;align-items:center;gap:5px;
+  cursor:pointer;
+ }}
+ .mini-btn:hover{{border-color:var(--action);color:var(--action)}}
+
+ /* Full Sources View & JSON View */
+ .view-head{{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}}
+ .view-head h2{{margin:0;font-family:var(--display);font-size:18px;font-weight:700;color:var(--ink)}}
+ .search-input{{
+  padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);
+  font-family:var(--sans);font-size:13px;min-width:240px;background:var(--surface);color:var(--ink);
+ }}
+ .src-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}}
+ .src-card{{display:flex;flex-direction:column;overflow:hidden}}
+ .src-head{{
+  padding:11px 14px;background:var(--surface-2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+ }}
+ .src-head-main{{display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
+ .src-head-actions{{display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
+ .file-title{{margin:0;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--ink)}}
+ .src-body{{padding:6px 0;flex:1;font-family:var(--mono);font-size:12.5px}}
+
+ .json-panel{{padding:16px 18px}}
+ .json-pre{{
+  margin:12px 0 0;padding:16px;border-radius:var(--radius);
+  background:#0F172A;color:#E2E8F0;color-scheme:dark;
+  scrollbar-width:thin;scrollbar-color:#475569 #0F172A;
+  font-family:var(--mono);font-size:12.5px;line-height:1.55;
+  max-height:640px;overflow:auto;
+ }}
+ .warn-panel{{padding:14px 16px;background:var(--warn-bg);border-color:#F59E0B;color:var(--warn)}}
+ .warn-panel h3{{margin:0 0 6px;font-size:14px}}
+ .empty-box{{padding:18px;color:var(--muted)}}
+
+ /* Footer */
+ footer{{
+  max-width:1440px;margin:0 auto;padding:14px 24px 32px;
+  border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  font-size:12px;color:var(--muted);
+ }}
+ footer a{{color:var(--ink-2);text-decoration:underline;text-underline-offset:2px;font-weight:600}}
+ footer a:hover{{color:var(--action)}}
+
+ .print-only{{display:none}}
+
+ /* Tablet & Mobile Responsive */
+ @media (max-width:1120px){{
+  .decision-strip{{grid-template-columns:1fr}}
+  .workbench{{grid-template-columns:1fr}}
+  .inspector{{
+   position:fixed;inset:0;top:0;z-index:50;border-radius:0;border:none;
+   overflow-y:auto;display:none;
+  }}
+  .inspector.drawer-open{{display:flex}}
+  .insp-back{{display:inline-flex;align-items:center;gap:6px}}
+ }}
+ @media (max-width:768px){{
+  .top-bar{{position:static}}
+  .top-inner{{padding:10px 14px;gap:10px}}
+  main{{padding:12px 14px 36px}}
+  h1{{font-size:21px}}
+  .top-right{{width:100%;gap:8px}}
+  .view-tabs{{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .view-tab{{text-align:center;min-height:38px;padding:7px 4px;font-size:12px}}
+  .hdr-actions{{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+  .hdr-btn{{justify-content:center;padding:7px 8px;font-size:12px}}
+  .verdict-box{{padding:12px 14px;gap:8px}}
+  .verdict-head h2{{font-size:17px}}
+  .kpi-strip{{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
+  .kpi-tile{{padding:10px 9px}}
+  .kpi-val{{font-size:14.5px}}
+  .kpi-val .kpi-denom{{display:block;font-size:11.5px}}
+  .table-shell{{display:none}}
+  .mobile-cards{{display:flex}}
+  .gov-row{{grid-template-columns:1fr;gap:6px;align-items:start}}
+  .gov-cta{{justify-self:start}}
+  .src-grid{{grid-template-columns:1fr}}
+  .draft-fields{{grid-template-columns:1fr}}
+  .json-pre{{white-space:pre-wrap;overflow-wrap:anywhere}}
+  footer{{padding:14px 16px 28px}}
+ }}
+ @media (pointer:coarse){{
+  .hdr-btn,.flt-btn,.btn,.cite-btn,.link-btn,.mini-btn,.insp-tab,.view-tab{{min-height:44px;display:inline-flex;align-items:center}}
+  .cite-btn{{padding:8px 12px}}
+  .flt-btn{{padding:8px 12px}}
+ }}
+ @media (prefers-reduced-motion:reduce){{
+  html{{scroll-behavior:auto}}
+  *{{transition:none !important;animation:none !important}}
+ }}
+ @media print{{
+  body{{background:#FFFFFF;color:#000000;font-size:11pt}}
+  .top-bar{{position:static;background:#FFFFFF;color:#000000;border-bottom:2px solid #000000}}
+  h1,.rfq-code,.meta-line{{color:#000000 !important}}
+  .rfq-code{{background:#F1F5F9;border:1px solid #94A3B8}}
+  .view-tabs,.hdr-actions,.filter-group,.gov-cta,.inspector,.mobile-cards,.btn-row,.search-input{{display:none !important}}
+  .table-shell{{display:block !important;overflow:visible}}
+  .decision-strip,.workbench{{display:block}}
+  .panel-box,.kpi-tile{{box-shadow:none;border-color:#94A3B8;break-inside:avoid;margin-bottom:12px}}
+  .kpi-strip{{grid-template-columns:repeat(3,1fr);margin-top:10px}}
+  .print-only{{display:block;margin-top:18px}}
+  .print-offer{{border-top:1px solid #94A3B8;padding:10px 0;break-inside:avoid}}
+  .print-offer h3{{margin:0 0 4px;font-size:12pt}}
+  .print-offer ul{{margin:6px 0;padding-left:18px}}
+ }}
+</style>
+</head>
 <body>
-<header class="site-header">
- <div class="header-inner">
-  <div>
-   <div class="eyebrow">Evaluación Auditable de Cotizaciones · Reglas v{e(result.rules_version)}</div>
-   <h1>{e(rfq.title)}</h1>
-   <div class="subtitle">Solicitud <code class="mono">{e(rfq.rfq_id)}</code> · Generado <span class="mono">{e(result.generated_at_utc)}</span> (UTC)</div>
+<div id="live-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<header class="top-bar">
+ <div class="top-inner">
+  <div class="brand-wrap">
+   <svg class="brand-mark" width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="2" y="2" width="20" height="20" rx="2.5" stroke="currentColor" stroke-width="1.75"/>
+    <path d="M5.5 12H9.5M14.5 12H18.5M9.5 12L14 7.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+    <circle cx="9.5" cy="12" r="1.5" fill="currentColor"/>
+    <circle cx="14.5" cy="12" r="1.5" fill="currentColor"/>
+   </svg>
+   <div class="brand-copy">
+    <div class="title-line">
+     <h1>{e(rfq.title)}</h1>
+     <span class="rfq-code">{e(rfq.rfq_id)}</span>
+    </div>
+    <div class="meta-line">
+     <span>Requisito <strong class="mono">≥ {e(es_num(rfq.required_power_value))} {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</strong></span>
+     <span>Tasa <strong class="mono">{e(fx_label)}</strong></span>
+     <span class="nowrap">{e(formatted_utc)}</span>
+    </div>
+   </div>
   </div>
-  <div class="header-actions">
-   <span class="status-chip">Caso ficticio · HITL sin envío</span>
-   <a class="repo-link" href="https://github.com/berriosb/quote-evaluator" target="_blank" rel="noopener">Ver código en GitHub ↗</a>
+
+  <div class="top-right">
+   <nav class="view-tabs" role="tablist" aria-label="Vistas del reporte">
+    <button type="button" class="view-tab" role="tab" id="vtab-mesa" aria-selected="true" aria-controls="view-mesa" tabindex="0" data-view="mesa">Evaluación</button>
+    {sources_view_btn}
+    <button type="button" class="view-tab" role="tab" id="vtab-json" aria-selected="false" aria-controls="view-json" tabindex="-1" data-view="json">Audit JSON</button>
+   </nav>
+   <div class="hdr-actions">
+    <button type="button" class="hdr-btn" id="btn-export-csv" data-label="Exportar CSV">
+     <svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M2.5 13H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+     <span>Exportar CSV</span>
+    </button>
+    <button type="button" class="hdr-btn" id="btn-print">
+     <svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 5.5V2.5H11.5V5.5M4.5 11H3V6.5H13V11H11.5M4.5 9.5H11.5V13.5H4.5V9.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+     <span>Imprimir dossier</span>
+    </button>
+   </div>
   </div>
  </div>
 </header>
 
 <main>
- <section class="exec-summary" aria-label="Resumen ejecutivo">
-  <div class="exec-label">Decisión preliminar</div>
-  <p>{e(result.recommendation)}</p>
- </section>
-
- <section class="kpi-grid" aria-label="Indicadores clave">
-  <div class="kpi">
-   <div class="kpi-label">Requisito mínimo</div>
-   <div class="kpi-val">≥ {e(es_num(rfq.required_power_value))} {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</div>
-   <div class="kpi-sub">Sin equivalencias implícitas (ISO 8528-1)</div>
-  </div>
-  <div class="kpi">
-   <div class="kpi-label">Tipo de cambio</div>
-   <div class="kpi-val">{e(fx_label)}</div>
-   <div class="kpi-sub">Tasa ficticia exacta con Decimal</div>
-  </div>
-  <div class="kpi">
-   <div class="kpi-label">Cotizaciones evaluadas</div>
-   <div class="kpi-val">{result.unique_quotes_evaluated} únicas / {result.total_quotes_received} recibidas</div>
-   <div class="kpi-sub">Duplicados filtrados por SHA-256</div>
-  </div>
-  <div class="kpi">
-   <div class="kpi-label">Extracción y costo IA</div>
-   <div class="kpi-val">{'USD 0,00' if result.estimated_total_llm_cost_usd == 0 else f'USD {e(str(result.estimated_total_llm_cost_usd))}'}</div>
-   <div class="kpi-sub">Modo {e(result.extractor_mode)} · LLM: {result.llm_calls_made} (caché {result.llm_cache_hits})</div>
-  </div>
- </section>
-
- <nav class="tabs" role="tablist">
-  <button class="tab active" type="button" data-tab="comparativo">1. Cuadro comparativo y gobernanza</button>
-  <button class="tab" type="button" data-tab="auditoria">2. Auditoría y citas ({len(result.decisions)})</button>
-  <button class="tab" type="button" data-tab="borradores">3. Borradores HITL sin enviar ({len(result.drafts)})</button>
-  {sources_tab_btn}
-  <button class="tab" type="button" data-tab="json">{json_tab_num}. Audit Log JSON</button>
- </nav>
-
- <section id="panel-comparativo" class="panel active">
-  <div class="toolbar">
-   <div class="filters">
-    <button class="chip active" type="button" data-filter="ALL">Todas ({len(result.decisions)})</button>
-    <button class="chip" type="button" data-filter="ELIGIBLE">Elegibles ({status_counts.get('ELIGIBLE', 0)})</button>
-    <button class="chip" type="button" data-filter="OBSERVED_MISSING_DATA">Observadas ({status_counts.get('OBSERVED_MISSING_DATA', 0)})</button>
-    <button class="chip" type="button" data-filter="HOLD_TECHNICAL_AMBIGUITY">Retenidas ({status_counts.get('HOLD_TECHNICAL_AMBIGUITY', 0)})</button>
-    <button class="chip" type="button" data-filter="DUPLICATE">Duplicados ({status_counts.get('DUPLICATE', 0)})</button>
+ <section id="view-mesa" class="view-panel active" role="tabpanel" aria-labelledby="vtab-mesa">
+  <section class="decision-strip" aria-label="Veredicto preliminar y cifras clave">
+   <div class="panel-box verdict-box">
+    <div class="verdict-head">
+     <h2>{e(verdict_title)}</h2>
+     <span class="st-tag tone-{verdict_tone}">{e(verdict_tag)}</span>
+    </div>
+    <p class="verdict-copy">{summary_html}</p>
+    <div class="verdict-actions">
+     {f"<button type='button' class='link-btn' data-select-offer='{e(held_cheaper.quote_label)}' data-inspector-tab='draft' data-open-drawer='1'><span>Revisar consulta a Oferta {e(held_cheaper.quote_label)}</span>{_ICO_ARROW_R}</button>" if held_cheaper and held_cheaper.quote_label in draft_by_label else ""}
+     {f"<button type='button' class='link-btn' data-select-offer='{e(baseline.quote_label)}' data-inspector-tab='rules' data-open-drawer='1'><span>Auditar respaldo de Oferta {e(baseline.quote_label)}</span>{_ICO_ARROW_R}</button>" if baseline else ""}
+    </div>
    </div>
-   <span class="muted">Haz clic en cualquier fila para ver sus reglas y citas a fuente</span>
+
+   <div class="kpi-strip">
+    <div class="kpi-tile">
+     <span class="kpi-lbl">{e(kpi1_label)}</span>
+     <div class="kpi-val tone-{kpi1_tone}-text"><span class="mono">{e(kpi1_val)}</span></div>
+     <span class="kpi-sub">{e(kpi1_sub)}</span>
+    </div>
+    <div class="kpi-tile">
+     <span class="kpi-lbl">Ofertas únicas</span>
+     <div class="kpi-val"><span class="mono">{result.unique_quotes_evaluated}</span> <span class="kpi-denom">/ {result.total_quotes_received} recibidas</span></div>
+     <span class="kpi-sub">{e(kpi2_sub)}</span>
+    </div>
+    <div class="kpi-tile">
+     <span class="kpi-lbl">Por aprobar (HITL)</span>
+     <div class="kpi-val tone-warn-text" id="kpi-pending-count"><span class="mono">{pending_count}</span> <span class="kpi-unit">{'acción' if pending_count == 1 else 'acciones'}</span></div>
+     <span class="kpi-sub">{e(kpi3_sub)}</span>
+    </div>
+   </div>
+  </section>
+
+  <div class="workbench">
+   <div class="left-col">
+    <section aria-label="Cuadro comparativo de ofertas">
+     <div class="table-bar">
+      <h2 class="section-title">Cuadro comparativo</h2>
+      <div class="filter-group" role="group" aria-label="Filtrar cotizaciones por estado">
+       <button type="button" class="flt-btn" data-filter="ALL" aria-pressed="true">Todas ({bucket_counts['ALL']})</button>
+       <button type="button" class="flt-btn" data-filter="ELIGIBLE" aria-pressed="false">Elegibles ({bucket_counts['ELIGIBLE']})</button>
+       <button type="button" class="flt-btn" data-filter="ACTION" aria-pressed="false">Requieren acción ({bucket_counts['ACTION']})</button>
+       <button type="button" class="flt-btn" data-filter="EXCLUDED" aria-pressed="false">Excluidas ({bucket_counts['EXCLUDED']})</button>
+      </div>
+     </div>
+
+     <div class="panel-box table-shell">
+      <table class="cmp-table" id="cmp-table">
+       <caption>Ofertas ordenadas por prioridad de decisión. Selecciona cualquier fila para inspeccionar reglas, citas literales y borrador HITL en el panel derecho.</caption>
+       <thead>
+        <tr>
+         <th scope="col" aria-sort="ascending"><button type="button" class="sort-btn" data-sort="priority" data-active="true"><span>Oferta</span>{_ICO_SORT}</button></th>
+         <th scope="col">Estado</th>
+         <th scope="col">Potencia</th>
+         <th scope="col" class="r" aria-sort="none"><button type="button" class="sort-btn" data-sort="price"><span>Precio USD</span>{_ICO_SORT}</button></th>
+         <th scope="col" class="r" aria-sort="none"><button type="button" class="sort-btn" data-sort="delivery"><span>Delta · Plazo</span>{_ICO_SORT}</button></th>
+         <th scope="col" class="c" title="Duplicados · Completitud · Moneda · Potencia">Reglas<span class="th-key">D·C·M·P</span></th>
+        </tr>
+       </thead>
+       <tbody id="compare-tbody">
+        {''.join(table_rows)}
+        <tr id="empty-filter-row" class="empty-row" hidden>
+         <td colspan="6">Ninguna oferta coincide con este filtro. <button type="button" class="link-btn" id="reset-filter-btn">Ver todas las ofertas</button></td>
+        </tr>
+       </tbody>
+      </table>
+     </div>
+
+     <div class="mobile-cards" id="mobile-cards">
+      {''.join(mobile_cards)}
+      <div id="mobile-empty" class="panel-box empty-box" hidden>
+       Ninguna oferta coincide con este filtro. <button type="button" class="link-btn" id="mobile-reset-btn">Ver todas las ofertas</button>
+      </div>
+     </div>
+    </section>
+
+    <section class="panel-box gov-box" aria-label="Cola de aprobación humana">
+     <div class="gov-head">
+      <h2>Cola de aprobación humana</h2>
+      <span class="gov-meta" id="gov-progress-label">{pending_count} {'pendiente' if pending_count == 1 else 'pendientes'} · envío automático deshabilitado</span>
+     </div>
+     <div id="gov-list">{gov_html}</div>
+    </section>
+
+    <details class="panel-box method-note">
+     <summary><span>Criterios normativos y de cálculo aplicados a esta solicitud</span>{_ICO_CHEVRON}</summary>
+     <ul class="method-list">
+      {''.join(f'<li>{m}</li>' for m in method_notes)}
+     </ul>
+    </details>
+
+    {warnings_html}
+   </div>
+
+   <aside class="panel-box inspector" id="evidence-inspector" aria-label="Inspector de evidencia">
+    <div class="insp-head">
+     <button type="button" class="insp-back" id="btn-close-drawer">{_ICO_ARROW_L}<span>Volver a ofertas</span></button>
+     <div class="insp-title-row">
+      <h2 id="insp-title">{e(insp_init_title)}</h2>
+      <div id="insp-badge">{insp_init_badge}</div>
+     </div>
+     <div class="insp-meta-row">
+      <span id="insp-meta" class="mono">{e(insp_init_meta)}</span>
+      <button type="button" class="mini-btn" id="btn-copy-sha" data-label="Copiar SHA-256">Copiar SHA-256</button>
+     </div>
+    </div>
+
+    <div class="insp-tabs" role="tablist" aria-label="Secciones del inspector">
+     <button type="button" class="insp-tab" role="tab" id="itab-rules" aria-selected="true" aria-controls="ipanel-rules" tabindex="0" data-itab="rules">Reglas y citas</button>
+     <button type="button" class="insp-tab" role="tab" id="itab-source" aria-selected="false" aria-controls="ipanel-source" tabindex="-1" data-itab="source">Documento fuente</button>
+     <button type="button" class="insp-tab" role="tab" id="itab-draft" aria-selected="false" aria-controls="ipanel-draft" tabindex="-1" data-itab="draft">Borrador HITL</button>
+    </div>
+
+    <div class="insp-body">
+     <div id="ipanel-rules" class="insp-subpanel active" role="tabpanel" aria-labelledby="itab-rules"></div>
+     <div id="ipanel-source" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-source"></div>
+     <div id="ipanel-draft" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-draft"></div>
+    </div>
+   </aside>
   </div>
 
-  <div class="table-wrap"><table>
-   <thead><tr>
-    <th class="c">Rank</th><th class="c">Oferta</th><th>Estado</th><th>Potencia reportada</th><th>Comparable</th>
-    <th class="r">Precio (USD)</th><th class="r">USD/kW COP*</th><th class="r">Entrega</th><th>Garantía</th><th>Observaciones</th>
-   </tr></thead>
-   <tbody id="compare-tbody">{''.join(rows)}</tbody>
-  </table></div>
-  <p class="muted">* USD/kW COP es informativo (solo ofertas comparables). El ranking prioriza ofertas completas, luego menor precio total y menor plazo.</p>
+  <section class="print-only" aria-label="Anexo de auditoría imprimible">
+   <h2>Anexo de auditoría y trazabilidad a fuente</h2>
+   {''.join(print_audit_blocks)}
+  </section>
+ </section>
 
-  <div class="note-grid">
-   <div class="note-box">
-    <strong>Por qué no se convierte 1.500 kVA PRP a kW COP</strong>
-    Bajo ISO 8528-1, <code>PRP</code> (Prime Rated Power) y <code>COP</code> (Continuous Operating Power) son regímenes distintos y <code>kVA → kW</code> depende del factor de potencia del alternador. Aplicar un factor asumido (ej. 0,8) induciría un error de ingeniería; el motor bloquea la comparación y genera consulta técnica.
-   </div>
-   <div class="note-box">
-    <strong>Deduplicación y trazabilidad verificable</strong>
-    Cada documento se hashea en SHA-256 antes de comparar: <code>A2</code> coincide byte a byte con <code>A</code> y se excluye del ranking sin perder rastro en auditoría. Cada campo extraído apunta al archivo y línea exacta de origen.
-   </div>
+ {f'''<section id="view-fuentes" class="view-panel" role="tabpanel" aria-labelledby="vtab-fuentes">
+  <div class="view-head">
+   <h2>Documentos fuente evaluados</h2>
+   <input type="search" id="src-search" class="search-input" placeholder="Buscar texto, moneda o archivo…" aria-label="Buscar en documentos fuente">
   </div>
+  {source_docs_html}
+ </section>''' if has_sources else ''}
 
-  <h2>Cola de gobernanza — acciones en estado <code>PENDING_HUMAN_APPROVAL</code></h2>
-  <div class="table-wrap"><table>
-   <thead><tr><th>ID</th><th>Responsable</th><th>Estado</th><th>Acción requerida antes de continuar</th></tr></thead>
-   <tbody>{gov_rows}</tbody>
-  </table></div>
-  {warnings_html}
- </section>
-
- <section id="panel-auditoria" class="panel">
-  <h2>Registro de decisiones, reglas versionadas y trazabilidad a fuente</h2>
-  {''.join(cards)}
- </section>
-
- <section id="panel-borradores" class="panel">
-  <div class="hitl-banner"><b>Control Human-in-the-Loop (HITL) obligatorio:</b> este sistema no incluye cliente SMTP ni realiza envíos automáticos. Cada proveedor recibe un borrador aislado sin exponer precios, nombres ni condiciones de otros ofertantes.</div>
-  {drafts_html}
- </section>
-
- {f'<section id="panel-fuentes" class="panel"><h2>Documentos fuente evaluados (líneas citadas resaltadas)</h2>{source_docs_html}</section>' if has_sources else ''}
-
- <section id="panel-json" class="panel">
-  <div class="card">
-   <div class="draft-head">
-    <div><h3>audit_log.json</h3><p class="muted">Salida estructurada e inmutable generada por el motor determinístico Python.</p></div>
+ <section id="view-json" class="view-panel" role="tabpanel" aria-labelledby="vtab-json">
+  <div class="panel-box json-panel">
+   <div class="view-head">
+    <div>
+     <h2>Registro de auditoría (audit_log.json)</h2>
+     <p class="cell-sub">Salida inmutable · Reglas v{e(result.rules_version)} · Extractor {e(result.extractor_mode)} (llamadas LLM: {result.llm_calls_made}, caché: {result.llm_cache_hits}, costo IA: USD {e(str(result.estimated_total_llm_cost_usd))})</p>
+    </div>
     <div class="btn-row">
-     <button class="btn" type="button" onclick="copyJson(this)">Copiar JSON</button>
-     <button class="btn primary" type="button" onclick="downloadJson()">Descargar JSON</button>
+     <input type="search" id="json-search" class="search-input" placeholder="Filtrar líneas del JSON…" aria-label="Filtrar líneas del JSON">
+     <button type="button" class="btn" id="btn-copy-json" data-label="Copiar JSON">Copiar JSON</button>
+     <button type="button" class="btn primary" id="btn-download-json" data-label="Descargar JSON">Descargar JSON</button>
     </div>
    </div>
    <pre class="json-pre" id="audit-json-view">{e(audit_json_raw)}</pre>
@@ -560,93 +1665,631 @@ def render_html_report(
 </main>
 
 <footer>
- <div>Quote Evaluator · Motor determinístico en Python + Pydantic + Decimal · Sin credenciales ni datos reales</div>
- <div><a href="https://github.com/berriosb/quote-evaluator" target="_blank" rel="noopener">Repositorio GitHub</a> · <a href="https://github.com/berriosb/quote-evaluator/blob/main/docs/DECISIONES.md" target="_blank" rel="noopener">Seguridad, Errores y Costos</a></div>
+ <div>Quote Evaluator · Reglas v{e(result.rules_version)} · Aritmética Decimal · Control humano obligatorio (sin envío SMTP)</div>
+ <div>{footer_right}</div>
 </footer>
 
 <script id="audit-data" type="application/json">{audit_json_safe}</script>
+<script id="sources-data" type="application/json">{sources_json_safe}</script>
+<script id="ui-meta" type="application/json">{ui_meta_safe}</script>
 <script>
 const AUDIT = JSON.parse(document.getElementById('audit-data').textContent);
+const SOURCES = JSON.parse(document.getElementById('sources-data').textContent);
+const UI = JSON.parse(document.getElementById('ui-meta').textContent);
+const DEC_MAP = Object.fromEntries(UI.decisions.map(d => [d.quote_label, d]));
+const STORAGE_PREFIX = 'qe:' + UI.rfq_id + ':';
 
-function activateTab(tabName) {{
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+const STATE = {{
+  view: 'mesa',
+  offer: UI.default_offer,
+  itab: 'rules',
+  filter: 'ALL',
+  focusLine: null,
+  sortKey: 'priority',
+  sortDir: 1,
+  prevItab: null
+}};
+
+function announce(msg) {{
+  const el = document.getElementById('live-status');
+  if (!el) return;
+  el.textContent = '';
+  requestAnimationFrame(() => {{ el.textContent = msg; }});
 }}
 
-document.querySelectorAll('.tab').forEach(btn => {{
-  btn.addEventListener('click', () => activateTab(btn.dataset.tab));
-}});
-
-document.querySelectorAll('.chip').forEach(chip => {{
-  chip.addEventListener('click', () => {{
-    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-    chip.classList.add('active');
-    const f = chip.dataset.filter;
-    document.querySelectorAll('#compare-tbody tr').forEach(tr => {{
-      tr.style.display = (f === 'ALL' || tr.dataset.status === f) ? '' : 'none';
-    }});
-  }});
-}});
-
-document.querySelectorAll('.row-click').forEach(tr => {{
-  tr.addEventListener('click', () => jumpToAudit(tr.dataset.auditLabel));
-}});
-
-document.querySelectorAll('.cite-btn').forEach(btn => {{
-  btn.addEventListener('click', () => jumpToSource(btn.dataset.srcFile, btn.dataset.srcLine));
-}});
-
-function jumpToAudit(label) {{
-  activateTab('auditoria');
-  const el = document.getElementById('audit-' + label);
-  if (el) {{ el.open = true; el.scrollIntoView({{behavior:'smooth', block:'center'}}); }}
+function esc(str) {{
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }}
 
-function jumpToSource(file, line) {{
-  activateTab('fuentes');
-  const el = document.getElementById('src-' + file + '-L' + line);
-  if (el) {{
-    el.scrollIntoView({{behavior:'smooth', block:'center'}});
-    el.classList.add('flash');
-    setTimeout(() => el.classList.remove('flash'), 1800);
+function svgMark(kind) {{
+  if (kind === 'check') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.3L4.8 8.6L9.5 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'alert') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5V6.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="6" cy="9.2" r="1" fill="currentColor"/></svg>';
+  if (kind === 'pause') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.2 3V9M7.8 3V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+}}
+
+function svgIcon(kind) {{
+  if (kind === 'check') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.3L6.6 11.4L12.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'arrow-r') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'arrow-l') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.5 8H3.5M7 4.5L3.5 8L7 11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return '<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 11L11 5M6.5 5H11V9.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}}
+
+function flashButtonLabel(btn, tempText, withCheck = false) {{
+  if (!btn) return;
+  if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+  clearTimeout(btn._lblTimer);
+  btn.innerHTML = (withCheck ? svgIcon('check') : '') + '<span>' + esc(tempText) + '</span>';
+  btn._lblTimer = setTimeout(() => {{
+    btn.innerHTML = btn.dataset.origHtml;
+  }}, 1600);
+}}
+
+function copyTextSafe(text, btn, okMsg) {{
+  const onOk = () => {{
+    flashButtonLabel(btn, 'Copiado', true);
+    announce(okMsg || 'Texto copiado al portapapeles.');
+  }};
+  const onFail = () => {{
+    flashButtonLabel(btn, 'No se pudo copiar', false);
+    announce('No se pudo acceder al portapapeles; selecciona el texto manualmente.');
+  }};
+  if (navigator.clipboard && window.isSecureContext) {{
+    navigator.clipboard.writeText(text).then(onOk).catch(() => fallbackCopy(text, onOk, onFail));
+  }} else {{
+    fallbackCopy(text, onOk, onFail);
   }}
 }}
 
-function copyDraft(idx, btn) {{
-  const text = document.getElementById('draft-body-' + idx).textContent;
-  navigator.clipboard.writeText(text).then(() => {{ const old = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = old, 1400); }});
+function fallbackCopy(text, onOk, onFail) {{
+  try {{
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) onOk(); else onFail();
+  }} catch (_) {{
+    onFail();
+  }}
 }}
 
-function downloadEml(idx) {{
-  const dr = AUDIT.drafts[idx];
-  const eml = [
-    'Subject: ' + dr.subject,
-    'To: [completar destinatario del proveedor]',
-    'X-Unsent: 1',
-    'X-Draft-Status: DRAFT_NOT_SENT - requiere aprobacion humana',
-    'Content-Type: text/plain; charset="utf-8"',
-    'MIME-Version: 1.0',
-    '',
-    dr.body
-  ].join('\\r\\n');
+function downloadBlob(content, mime, filename, btn, label) {{
+  const url = URL.createObjectURL(new Blob([content], {{ type: mime }}));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([eml], {{type: 'message/rfc822'}}));
-  a.download = 'consulta_proveedor_' + dr.quote_label + '.eml';
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
   a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  flashButtonLabel(btn, 'Descargado', true);
+  announce(label || ('Archivo ' + filename + ' descargado.'));
 }}
 
-function copyJson(btn) {{
-  navigator.clipboard.writeText(JSON.stringify(AUDIT, null, 2)).then(() => {{ const old = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = old, 1400); }});
+function safeCsvCell(v) {{
+  const s = String(v ?? '');
+  const guarded = s && ['=', '+', '-', '@'].includes(s[0]) ? "'" + s : s;
+  return '"' + guarded.replace(/"/g, '""') + '"';
 }}
 
-function downloadJson() {{
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(AUDIT, null, 2)], {{type: 'application/json'}}));
-  a.download = 'audit_log.json';
-  a.click();
+function exportCsv(btn) {{
+  const headers = [
+    'rank','oferta','proveedor','estado','potencia_reportada','potencia_comparable_kw_cop',
+    'precio_original','tasa_aplicada','precio_usd','usd_por_kw_cop','entrega_dias',
+    'garantia_meses','faltantes','duplicado_de','archivo','sha256'
+  ];
+  const lines = [headers.map(safeCsvCell).join(',')];
+  for (const d of AUDIT.decisions) {{
+    const miss = (d.missing || []).map(m => m.field + ':' + m.kind).join(';');
+    lines.push([
+      d.rank ?? '', d.quote_label, d.supplier_name, d.status, d.reported_power_display ?? '',
+      d.comparable_power_kw_cop ?? '', d.original_price_display ?? '', d.exchange_rate_applied ?? '',
+      d.normalized_price_usd ?? '', d.usd_per_kw_cop ?? '', d.delivery_days ?? '',
+      d.warranty_months ?? '', miss, d.duplicate_of ?? '', d.source_file, d.document_sha256
+    ].map(safeCsvCell).join(','));
+  }}
+  downloadBlob('\\ufeff' + lines.join('\\r\\n'), 'text/csv;charset=utf-8', 'comparativo_' + UI.rfq_id + '.csv', btn, 'Cuadro comparativo CSV descargado.');
 }}
+
+/* WAI-ARIA Tablist Helper */
+function bindTablist(selector, onActivate) {{
+  const tabs = Array.from(document.querySelectorAll(selector));
+  tabs.forEach((tab, i) => {{
+    tab.addEventListener('click', () => onActivate(tab));
+    tab.addEventListener('keydown', (ev) => {{
+      let next = null;
+      if (ev.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      else if (ev.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (ev.key === 'Home') next = tabs[0];
+      else if (ev.key === 'End') next = tabs[tabs.length - 1];
+      if (next) {{
+        ev.preventDefault();
+        next.focus();
+        onActivate(next);
+      }}
+    }});
+  }});
+}}
+
+function setView(viewName, syncHash = true) {{
+  if (viewName === 'fuentes' && !UI.has_sources) viewName = 'mesa';
+  STATE.view = viewName;
+  document.querySelectorAll('.view-tab').forEach(btn => {{
+    const active = btn.dataset.view === viewName;
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
+  }});
+  document.querySelectorAll('.view-panel').forEach(p => {{
+    p.classList.toggle('active', p.id === 'view-' + viewName);
+  }});
+  if (syncHash) pushHash();
+}}
+
+function setInspectorTab(itabName, syncHash = true) {{
+  STATE.itab = itabName;
+  document.querySelectorAll('.insp-tab').forEach(btn => {{
+    const active = btn.dataset.itab === itabName;
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
+  }});
+  document.querySelectorAll('.insp-subpanel').forEach(p => {{
+    p.classList.toggle('active', p.id === 'ipanel-' + itabName);
+  }});
+  if (syncHash) pushHash();
+}}
+
+function openDrawerIfCompact() {{
+  const insp = document.getElementById('evidence-inspector');
+  if (window.matchMedia('(max-width: 1120px)').matches) {{
+    insp.classList.add('drawer-open');
+    document.body.style.overflow = 'hidden';
+    const back = document.getElementById('btn-close-drawer');
+    if (back) back.focus();
+  }}
+}}
+
+function closeDrawer() {{
+  const insp = document.getElementById('evidence-inspector');
+  insp.classList.remove('drawer-open');
+  document.body.style.overflow = '';
+}}
+
+function getDraftMeta(label) {{
+  const key = STORAGE_PREFIX + 'draft:' + label;
+  const sharedKey = STORAGE_PREFIX + 'signer';
+  let local = {{ to: '' }};
+  let signer = {{ name: '', role: '' }};
+  try {{
+    local = Object.assign(local, JSON.parse(sessionStorage.getItem(key) || '{{}}'));
+    signer = Object.assign(signer, JSON.parse(sessionStorage.getItem(sharedKey) || '{{}}'));
+  }} catch (_) {{}}
+  return {{ to: local.to, name: signer.name, role: signer.role }};
+}}
+
+function saveDraftMeta(label, patch) {{
+  try {{
+    if ('to' in patch) {{
+      sessionStorage.setItem(STORAGE_PREFIX + 'draft:' + label, JSON.stringify({{ to: patch.to }}));
+    }}
+    if ('name' in patch || 'role' in patch) {{
+      const cur = getDraftMeta(label);
+      sessionStorage.setItem(STORAGE_PREFIX + 'signer', JSON.stringify({{
+        name: 'name' in patch ? patch.name : cur.name,
+        role: 'role' in patch ? patch.role : cur.role
+      }}));
+    }}
+  }} catch (_) {{}}
+}}
+
+function interpolateDraftBody(rawBody, meta) {{
+  let body = rawBody;
+  if (meta.name && meta.name.trim()) {{
+    body = body.replace('[Nombre del responsable]', meta.name.trim());
+  }}
+  if (meta.role && meta.role.trim()) {{
+    body = body.replace('[Cargo]', meta.role.trim());
+  }}
+  return body;
+}}
+
+function renderInspector() {{
+  const d = DEC_MAP[STATE.offer];
+  if (!d) return;
+
+  document.getElementById('insp-title').textContent = 'Oferta ' + d.quote_label + ' · ' + d.supplier_name;
+  document.getElementById('insp-badge').innerHTML = '<span class="st-tag tone-' + esc(d.tone) + '">' + esc(d.status_label) + '</span>';
+  document.getElementById('insp-meta').textContent = d.source_file + ' · SHA-256 ' + d.sha256.slice(0, 16) + '…';
+
+  const shaBtn = document.getElementById('btn-copy-sha');
+  shaBtn.onclick = () => copyTextSafe(d.sha256, shaBtn, 'Hash SHA-256 completo copiado.');
+
+  // 1. Reglas y citas
+  const rulesHtml = d.rules.map(r => (
+    '<li class="rule-item">' +
+    '<span class="rule-dot tone-' + esc(r.tone) + '">' + svgMark(r.mark) + '</span>' +
+    '<div><div class="rule-item-head"><span class="rule-code">' + esc(r.rule_id) + '</span>' +
+    '<strong>' + esc(r.title) + '</strong>' +
+    '<span class="st-tag tone-' + esc(r.tone) + '">' + esc(r.outcome_label) + '</span></div>' +
+    '<div class="rule-detail">' + esc(r.detail) + '</div></div></li>'
+  )).join('');
+
+  const citesHtml = d.citations.map(c => {{
+    const loc = c.file_name + ':L' + c.line_number;
+    const locEl = (UI.has_sources && c.line_number != null)
+      ? '<button type="button" class="cite-btn" data-jump-line="' + c.line_number + '"><span>' + esc(loc) + '</span>' + svgIcon('arrow-ur') + '</button>'
+      : '<code class="mono">' + esc(loc) + '</code>';
+    return '<li class="cite-item"><span class="cite-field">' + esc(c.label) + '</span> ' + locEl + ' <span class="cite-excerpt">«' + esc(c.raw_excerpt) + '»</span></li>';
+  }}).join('') || '<li class="muted">Sin citas registradas.</li>';
+
+  document.getElementById('ipanel-rules').innerHTML =
+    '<p class="rationale-box">' + esc(d.rationale) + '</p>' +
+    (d.context_note ? '<div class="context-callout">' + esc(d.context_note) + '</div>' : '') +
+    '<div><h3 class="insp-section-hd">Reglas evaluadas</h3><ul class="rule-list">' + rulesHtml + '</ul></div>' +
+    '<div><h3 class="insp-section-hd">Trazabilidad a fuente</h3><ul class="cite-list">' + citesHtml + '</ul></div>' +
+    '<div class="btn-row">' +
+    (UI.has_sources && d.focus_line ? '<button type="button" class="btn primary" id="btn-open-src-focus"><span>Ver línea clave (<span class="mono">' + esc(d.source_file) + ':L' + d.focus_line + '</span>)</span>' + svgIcon('arrow-r') + '</button>' : '') +
+    (d.has_draft ? '<button type="button" class="btn" id="btn-open-draft-tab"><span>Abrir borrador HITL</span>' + svgIcon('arrow-r') + '</button>' : '') +
+    '</div>';
+
+  document.querySelectorAll('#ipanel-rules .cite-btn').forEach(b => {{
+    b.addEventListener('click', () => {{
+      STATE.prevItab = 'rules';
+      STATE.focusLine = Number(b.dataset.jumpLine);
+      renderSourcePane(d);
+      setInspectorTab('source');
+      announce('Mostrando línea ' + STATE.focusLine + ' de ' + d.source_file + '.');
+    }});
+  }});
+  const openSrcBtn = document.getElementById('btn-open-src-focus');
+  if (openSrcBtn) {{
+    openSrcBtn.addEventListener('click', () => {{
+      STATE.prevItab = 'rules';
+      STATE.focusLine = d.focus_line;
+      renderSourcePane(d);
+      setInspectorTab('source');
+    }});
+  }}
+  const openDrBtn = document.getElementById('btn-open-draft-tab');
+  if (openDrBtn) {{
+    openDrBtn.addEventListener('click', () => setInspectorTab('draft'));
+  }}
+
+  renderSourcePane(d);
+  renderDraftPane(d);
+}}
+
+function renderSourcePane(d) {{
+  const panel = document.getElementById('ipanel-source');
+  const raw = SOURCES[d.source_file];
+  if (!raw) {{
+    panel.innerHTML = '<div class="context-callout">Texto fuente no adjunto para ' + esc(d.source_file) + '.</div>';
+    return;
+  }}
+  const citedSet = new Set(d.citations.map(c => c.line_number).filter(n => n != null));
+  const focusLine = STATE.focusLine ?? d.focus_line;
+  const rows = raw.split(/\\r?\\n/).map((line, i) => {{
+    const ln = i + 1;
+    const isFocus = ln === focusLine;
+    const isCited = citedSet.has(ln);
+    const cls = isFocus ? 'src-line focused' : (isCited ? 'src-line cited' : 'src-line');
+    const dot = (isFocus || isCited) ? '<span class="ln-dot" aria-hidden="true"></span>' : '';
+    const sr = isFocus ? '<span class="sr-only">Línea seleccionada: </span>' : (isCited ? '<span class="sr-only">Línea citada: </span>' : '');
+    return '<div class="' + cls + '" data-ln="' + ln + '"><span class="ln">' + dot + sr + ln + '</span><span class="lc">' + esc(line || ' ') + '</span></div>';
+  }}).join('');
+
+  panel.innerHTML =
+    '<div class="insp-meta-row">' +
+    '<span>Líneas citadas marcadas en verde; línea activa resaltada en ámbar.</span>' +
+    (STATE.prevItab ? '<button type="button" class="link-btn" id="btn-back-rules">' + svgIcon('arrow-l') + '<span>Volver a reglas</span></button>' : '') +
+    '</div>' +
+    '<div class="src-box">' + rows + '</div>' +
+    (UI.has_sources ? '<div class="btn-row"><button type="button" class="btn" id="btn-all-sources"><span>Abrir vista completa de documentos</span>' + svgIcon('arrow-r') + '</button></div>' : '');
+
+  const backBtn = document.getElementById('btn-back-rules');
+  if (backBtn) backBtn.addEventListener('click', () => setInspectorTab('rules'));
+  const allBtn = document.getElementById('btn-all-sources');
+  if (allBtn) {{
+    allBtn.addEventListener('click', () => {{
+      closeDrawer();
+      setView('fuentes');
+      const target = document.getElementById('doc-' + d.source_file);
+      if (target) target.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+    }});
+  }}
+}}
+
+function renderDraftPane(d) {{
+  const panel = document.getElementById('ipanel-draft');
+  if (!d.draft) {{
+    panel.innerHTML =
+      '<div class="context-callout"><strong>Sin consulta pendiente:</strong> Oferta ' + esc(d.quote_label) +
+      ' (' + esc(d.status_label) + ') no requiere borrador de aclaración al proveedor.</div>';
+    return;
+  }}
+  const meta = getDraftMeta(d.quote_label);
+  const resolvedBody = interpolateDraftBody(d.draft.body, meta);
+  const hasBrackets = /\\[[^\\]]+\\]/.test(resolvedBody) || !meta.to.trim();
+
+  panel.innerHTML =
+    '<div class="hitl-notice"><strong>Control humano obligatorio (HITL):</strong> sin envío automático ni cliente SMTP. Este borrador está aislado y no expone precios ni nombres de otros proveedores.</div>' +
+    '<div class="draft-fields">' +
+    '<div class="full"><label class="field-lbl" for="dr-to">Destinatario (correo del proveedor)</label>' +
+    '<input id="dr-to" class="field-input" type="email" placeholder="ventas@proveedor.cl" value="' + esc(meta.to) + '"></div>' +
+    '<div><label class="field-lbl" for="dr-name">Nombre del responsable</label>' +
+    '<input id="dr-name" class="field-input" type="text" placeholder="Ej. Camila Rojas" value="' + esc(meta.name) + '"></div>' +
+    '<div><label class="field-lbl" for="dr-role">Cargo / Área</label>' +
+    '<input id="dr-role" class="field-input" type="text" placeholder="Ej. Compras Técnicas" value="' + esc(meta.role) + '"></div>' +
+    '</div>' +
+    '<div id="dr-guard" class="draft-guard"' + (hasBrackets ? '' : ' hidden') + '>Completa el correo destinatario y los corchetes <code>[...]</code> antes de enviar desde tu cliente de correo.</div>' +
+    '<div><h3 class="insp-section-hd">Asunto</h3><div class="mail-subj">' + esc(d.draft.subject) + '</div></div>' +
+    '<div><h3 class="insp-section-hd">Cuerpo del borrador (' + esc(d.draft.draft_id) + ')</h3><pre class="mail-body" id="dr-preview">' + esc(resolvedBody) + '</pre></div>' +
+    '<div class="btn-row">' +
+    '<button type="button" class="btn" id="btn-copy-draft" data-label="Copiar cuerpo">Copiar cuerpo</button>' +
+    '<button type="button" class="btn primary" id="btn-dl-eml" data-label="Descargar .eml">Descargar .eml</button>' +
+    '</div>';
+
+  const toIn = document.getElementById('dr-to');
+  const nameIn = document.getElementById('dr-name');
+  const roleIn = document.getElementById('dr-role');
+  const preview = document.getElementById('dr-preview');
+  const guard = document.getElementById('dr-guard');
+
+  const sync = () => {{
+    const nextMeta = {{ to: toIn.value, name: nameIn.value, role: roleIn.value }};
+    saveDraftMeta(d.quote_label, nextMeta);
+    const bodyNow = interpolateDraftBody(d.draft.body, nextMeta);
+    preview.textContent = bodyNow;
+    guard.hidden = !(/\\[[^\\]]+\\]/.test(bodyNow) || !nextMeta.to.trim());
+  }};
+  toIn.addEventListener('input', sync);
+  nameIn.addEventListener('input', sync);
+  roleIn.addEventListener('input', sync);
+
+  const copyBtn = document.getElementById('btn-copy-draft');
+  copyBtn.addEventListener('click', () => copyTextSafe(preview.textContent, copyBtn, 'Cuerpo del borrador copiado.'));
+
+  const dlBtn = document.getElementById('btn-dl-eml');
+  dlBtn.addEventListener('click', () => {{
+    const toVal = toIn.value.trim() || '[completar destinatario del proveedor]';
+    const eml = [
+      'Subject: ' + d.draft.subject,
+      'To: ' + toVal,
+      'X-Unsent: 1',
+      'X-Draft-Status: DRAFT_NOT_SENT - requiere aprobacion humana',
+      'Content-Type: text/plain; charset="utf-8"',
+      'MIME-Version: 1.0',
+      '',
+      preview.textContent
+    ].join('\\r\\n');
+    downloadBlob(eml, 'message/rfc822', 'consulta_proveedor_' + d.quote_label + '.eml', dlBtn, 'Borrador .eml descargado (sin enviar).');
+  }});
+}}
+
+function selectOffer(label, itab, openDrawer = false, syncHash = true) {{
+  if (!DEC_MAP[label]) return;
+  STATE.offer = label;
+  STATE.focusLine = DEC_MAP[label].focus_line;
+  STATE.prevItab = null;
+
+  document.querySelectorAll('.cmp-row, .m-card').forEach(el => {{
+    const active = el.dataset.offer === label;
+    el.classList.toggle('selected', active);
+    const btn = el.querySelector('.offer-btn');
+    if (btn) btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }});
+
+  if (STATE.view !== 'mesa') setView('mesa', false);
+  renderInspector();
+  if (itab) setInspectorTab(itab, false);
+  if (openDrawer) openDrawerIfCompact();
+  if (syncHash) pushHash();
+  announce('Inspeccionando Oferta ' + label + '.');
+}}
+
+function applyFilter(bucket) {{
+  STATE.filter = bucket;
+  document.querySelectorAll('.flt-btn').forEach(b => {{
+    b.setAttribute('aria-pressed', b.dataset.filter === bucket ? 'true' : 'false');
+  }});
+  let shown = 0;
+  document.querySelectorAll('#compare-tbody .cmp-row').forEach(tr => {{
+    const ok = bucket === 'ALL' || tr.dataset.bucket === bucket;
+    tr.hidden = !ok;
+    if (ok) shown++;
+  }});
+  document.getElementById('empty-filter-row').hidden = shown > 0;
+
+  let mShown = 0;
+  document.querySelectorAll('#mobile-cards .m-card').forEach(card => {{
+    const ok = bucket === 'ALL' || card.dataset.bucket === bucket;
+    card.hidden = !ok;
+    if (ok) mShown++;
+  }});
+  document.getElementById('mobile-empty').hidden = mShown > 0;
+  announce(shown + ' ofertas visibles.');
+}}
+
+function sortTable(key) {{
+  if (STATE.sortKey === key) STATE.sortDir *= -1;
+  else {{ STATE.sortKey = key; STATE.sortDir = 1; }}
+  const tbody = document.getElementById('compare-tbody');
+  const emptyRow = document.getElementById('empty-filter-row');
+  const rows = Array.from(tbody.querySelectorAll('.cmp-row'));
+  const attr = 'sort' + key.charAt(0).toUpperCase() + key.slice(1);
+  rows.sort((a, b) => (Number(a.dataset[attr]) - Number(b.dataset[attr])) * STATE.sortDir);
+  rows.forEach(r => tbody.insertBefore(r, emptyRow));
+
+  document.querySelectorAll('#cmp-table thead th').forEach(th => {{
+    const btn = th.querySelector('.sort-btn');
+    if (!btn) return;
+    const active = btn.dataset.sort === key;
+    btn.dataset.active = active ? 'true' : 'false';
+    th.setAttribute('aria-sort', active ? (STATE.sortDir === 1 ? 'ascending' : 'descending') : 'none');
+  }});
+  announce('Tabla ordenada por ' + key + '.');
+}}
+
+/* Local Governance Checklist Persistence */
+function initGovernance() {{
+  const key = STORAGE_PREFIX + 'gov-done';
+  let doneSet = new Set();
+  try {{ doneSet = new Set(JSON.parse(localStorage.getItem(key) || '[]')); }} catch (_) {{}}
+
+  const updateCounts = () => {{
+    const boxes = Array.from(document.querySelectorAll('.gov-cb'));
+    const remaining = boxes.filter(b => !b.checked).length;
+    const total = boxes.length;
+    const done = total - remaining;
+    const kpi = document.getElementById('kpi-pending-count');
+    if (kpi) kpi.innerHTML = '<span class="mono">' + remaining + '</span> <span class="kpi-unit">' + (remaining === 1 ? 'acción' : 'acciones') + '</span>';
+    const lbl = document.getElementById('gov-progress-label');
+    if (lbl) {{
+      const remTxt = remaining + (remaining === 1 ? ' pendiente' : ' pendientes');
+      const doneTxt = done ? ' · ' + done + (done === 1 ? ' revisada' : ' revisadas') : '';
+      lbl.textContent = remTxt + doneTxt + ' · envío automático deshabilitado';
+    }}
+  }};
+
+  document.querySelectorAll('.gov-cb').forEach(cb => {{
+    const id = cb.dataset.govCheck;
+    if (doneSet.has(id)) {{
+      cb.checked = true;
+      cb.closest('.gov-row').classList.add('is-done');
+    }}
+    cb.addEventListener('change', () => {{
+      const row = cb.closest('.gov-row');
+      row.classList.toggle('is-done', cb.checked);
+      if (cb.checked) doneSet.add(id); else doneSet.delete(id);
+      try {{ localStorage.setItem(key, JSON.stringify(Array.from(doneSet))); }} catch (_) {{}}
+      updateCounts();
+    }});
+  }});
+  updateCounts();
+}}
+
+function pushHash() {{
+  const next = STATE.view === 'mesa'
+    ? '#mesa/' + encodeURIComponent(STATE.offer) + '/' + STATE.itab
+    : '#' + STATE.view;
+  if (location.hash !== next) {{
+    try {{ history.replaceState(null, '', next); }} catch (_) {{}}
+  }}
+}}
+
+function restoreFromHash() {{
+  const raw = location.hash.replace(/^#/, '');
+  if (!raw) return;
+  const parts = raw.split('/');
+  if (parts[0] === 'fuentes' || parts[0] === 'json') {{
+    setView(parts[0], false);
+  }} else if (parts[0] === 'mesa') {{
+    setView('mesa', false);
+    if (parts[1] && DEC_MAP[decodeURIComponent(parts[1])]) {{
+      STATE.offer = decodeURIComponent(parts[1]);
+    }}
+    if (parts[2] && ['rules', 'source', 'draft'].includes(parts[2])) {{
+      STATE.itab = parts[2];
+    }}
+  }}
+}}
+
+/* Event Wiring */
+bindTablist('.view-tab', btn => setView(btn.dataset.view));
+bindTablist('.insp-tab', btn => setInspectorTab(btn.dataset.itab));
+
+document.querySelectorAll('.flt-btn').forEach(btn => {{
+  btn.addEventListener('click', () => applyFilter(btn.dataset.filter));
+}});
+document.getElementById('reset-filter-btn').addEventListener('click', () => applyFilter('ALL'));
+document.getElementById('mobile-reset-btn').addEventListener('click', () => applyFilter('ALL'));
+
+document.querySelectorAll('.sort-btn').forEach(btn => {{
+  btn.addEventListener('click', () => sortTable(btn.dataset.sort));
+}});
+
+document.querySelectorAll('.cmp-row').forEach(tr => {{
+  tr.addEventListener('click', (ev) => {{
+    if (ev.target.closest('a, input')) return;
+    selectOffer(tr.dataset.offer, null, true);
+  }});
+}});
+
+document.querySelectorAll('[data-select-offer]').forEach(btn => {{
+  btn.addEventListener('click', (ev) => {{
+    ev.stopPropagation();
+    selectOffer(btn.dataset.selectOffer, btn.dataset.inspectorTab || null, btn.dataset.openDrawer === '1');
+  }});
+}});
+
+document.querySelectorAll('[data-jump-offer]').forEach(btn => {{
+  btn.addEventListener('click', () => selectOffer(btn.dataset.jumpOffer, 'source', true));
+}});
+
+document.querySelectorAll('[data-copy-sha]').forEach(btn => {{
+  btn.addEventListener('click', () => copyTextSafe(btn.dataset.copySha, btn, 'Hash SHA-256 completo copiado.'));
+}});
+
+document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+document.getElementById('btn-export-csv').addEventListener('click', function() {{ exportCsv(this); }});
+document.getElementById('btn-print').addEventListener('click', () => window.print());
+
+document.getElementById('btn-copy-json').addEventListener('click', function() {{
+  copyTextSafe(JSON.stringify(AUDIT, null, 2), this, 'Audit log JSON copiado.');
+}});
+document.getElementById('btn-download-json').addEventListener('click', function() {{
+  downloadBlob(JSON.stringify(AUDIT, null, 2), 'application/json', 'audit_log_' + UI.rfq_id + '.json', this, 'audit_log.json descargado.');
+}});
+
+const srcSearch = document.getElementById('src-search');
+if (srcSearch) {{
+  srcSearch.addEventListener('input', () => {{
+    const q = srcSearch.value.trim().toLowerCase();
+    document.querySelectorAll('#src-grid .src-card').forEach(card => {{
+      card.hidden = q && !card.dataset.search.includes(q);
+    }});
+  }});
+}}
+
+const jsonSearch = document.getElementById('json-search');
+const jsonFullText = JSON.stringify(AUDIT, null, 2);
+if (jsonSearch) {{
+  jsonSearch.addEventListener('input', () => {{
+    const q = jsonSearch.value.trim().toLowerCase();
+    const pre = document.getElementById('audit-json-view');
+    if (!q) {{ pre.textContent = jsonFullText; return; }}
+    const matched = jsonFullText.split('\\n').filter(l => l.toLowerCase().includes(q));
+    pre.textContent = matched.length ? matched.join('\\n') : '// Sin coincidencias para "' + jsonSearch.value + '"';
+  }});
+}}
+
+document.addEventListener('keydown', (ev) => {{
+  const tag = (ev.target && ev.target.tagName) || '';
+  if (ev.key === 'Escape') {{
+    closeDrawer();
+    return;
+  }}
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.key === '1') setView('mesa');
+  else if (ev.key === '2' && UI.has_sources) setView('fuentes');
+  else if (ev.key === '3') setView('json');
+}});
+
+restoreFromHash();
+initGovernance();
+selectOffer(STATE.offer, STATE.itab, false, false);
 </script>
-</body></html>
+</body>
+</html>
 """
 
 

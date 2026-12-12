@@ -1,6 +1,6 @@
 ---
 name: "Quote Evaluator"
-description: "Mesa de decisión industrial para evaluación auditable de cotizaciones bajo estética Plano Unifilar (Substation Schematic)."
+description: "Hoja de decisión industrial continua para evaluación auditable de cotizaciones: una sola superficie redondeada, filetes finos y jerarquía tipográfica, sin tarjetas encajonadas."
 colors:
   electrical-cobalt: "#1B56D6"
   electrical-cobalt-deep: "#1443AD"
@@ -85,6 +85,8 @@ rounded:
   none: "0px"
   xs: "3px"
   sm: "4px"
+  md: "8px"
+  lg: "18px"
   full: "999px"
 spacing:
   2xs: "4px"

@@ -596,6 +596,8 @@ def render_html_report(
         deliv_num = d.delivery_days if d.delivery_days is not None else 999999
         deliv_txt = f"{d.delivery_days} d" if d.delivery_days is not None else "—"
         code_meta = f"{d.quote_code} · " if d.quote_code else ""
+        price_sub_html = f"<div class='cell-sub'>{price_sub}</div>" if price_sub else ""
+        price_sub_span = f"<span class='cell-sub'>{price_sub}</span>" if price_sub else ""
 
         table_rows.append(
             f"<tr class='cmp-row{sel_cls}{dup_cls}' data-offer='{e(d.quote_label)}' data-bucket='{e(bucket)}' "
@@ -612,7 +614,7 @@ def render_html_report(
             f"<td class='nowrap'><span class='st-tag tone-{tone}' title='{e(st_label)}'>{_svg_circuit(circuit_kind)}<span>{e(short_st_label)}</span></span></td>"
             f"<td class='nowrap'><div class='mono strong'>{e(d.reported_power_display or '—')}</div><div class='cell-sub'>{e(pwr_sub)}</div></td>"
             f"<td class='r nowrap'><div class='mono strong'>{e(usd(d.normalized_price_usd))}</div>"
-            f"{f'<div class=\"cell-sub\">{price_sub}</div>' if price_sub else ''}</td>"
+            f"{price_sub_html}</td>"
             f"<td class='r nowrap'><div class='mono strong tone-{delta_tone}-text'>{e(delta_txt)}</div>"
             f"<div class='cell-sub'>Entrega: <span class='mono'>{e(deliv_txt)}</span></div></td>"
             f"<td class='c nowrap'><div class='rule-strip'>{''.join(rule_dots_html)}</div></td>"
@@ -628,7 +630,7 @@ def render_html_report(
             f"</div>"
             f"<div class='m-metrics'>"
             f"<div><span class='m-lbl'>Precio USD</span><strong class='mono'>{e(usd(d.normalized_price_usd))}</strong>"
-            f"{f'<span class=\"cell-sub\">{price_sub}</span>' if price_sub else ''}</div>"
+            f"{price_sub_span}</div>"
             f"<div><span class='m-lbl'>Delta vs #1</span><strong class='mono tone-{delta_tone}-text'>{e(delta_txt)}</strong></div>"
             f"<div><span class='m-lbl'>Potencia</span><strong class='mono'>{e(d.reported_power_display or '—')}</strong><span class='cell-sub'>{e(pwr_sub)}</span></div>"
             f"<div><span class='m-lbl'>Entrega / Garantía</span><strong class='mono'>{e(deliv_txt)}</strong><span class='cell-sub'>{e(warranty_txt)}</span></div>"

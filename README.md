@@ -64,7 +64,7 @@ pip install -e ".[dev]"
 quote-eval run --dry-run
 quote-eval run --quotes data/quotes --config data/request_config.json --out output
 
-# 3. Ejecutar la suite de pruebas (26 tests)
+# 3. Ejecutar la suite de pruebas (28 tests)
 pytest -v
 ```
 
@@ -128,7 +128,7 @@ quote-evaluator/
 │   ├── reporter.py                 # Generadores JSON, Markdown, HTML interactivo, CSV (UTF-8 BOM) y .eml
 │   └── cli.py                      # CLI `quote-eval run` (--dry-run, exit code 2 ante bloqueos)
 ├── tests/
-│   └── test_evaluator.py           # 26 pruebas (caso completo, prosa, bordes, caché y guardas LLM)
+│   └── test_evaluator.py           # 28 pruebas (caso completo, prosa, bordes, caché y guardas LLM)
 ├── examples/
 │   └── sample_output/              # Salidas reales generadas sobre el caso ficticio (navegables)
 ├── docs/

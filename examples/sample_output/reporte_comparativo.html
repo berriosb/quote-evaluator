@@ -1,266 +1,896 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quote Evaluator — SOL-GEN-FICTICIO-001</title>
-<meta name="description" content="Evaluación auditable de cotizaciones de generadores industriales con trazabilidad a fuente, reglas ISO 8528-1 sin alucinaciones y borradores HITL.">
+<meta name="description" content="Mesa auditable de evaluación de cotizaciones industriales con trazabilidad por línea, norma ISO 8528-1 y control humano (HITL).">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='4'%20fill='%23102338'/%3E%3Cpath%20d='M5%2016h7m8%200h7m-15%200l7-6'%20stroke='%23F8FAFC'%20stroke-width='2.4'%20stroke-linecap='round'/%3E%3Ccircle%20cx='12'%20cy='16'%20r='2.2'%20fill='%2338BDF8'/%3E%3Ccircle%20cx='20'%20cy='16'%20r='2.2'%20fill='%2338BDF8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
  :root{
-  --canvas:#F5F4F0; --surface:#FFFFFF; --surface-sub:#FAFAF8; --surface-head:#F1EFEA;
-  --border:#E4E1D9; --border-strong:#D0CCC1;
-  --ink:#14171A; --ink-sec:#3C424B; --muted:#666D77;
-  --teal:#0E6B5E; --teal-bg:#E6F4F1; --teal-bd:#B5DFD7;
-  --amber:#9A4D08; --amber-bg:#FEF5E7; --amber-bd:#F6D7A7;
-  --red:#A61D24; --red-bg:#FDF0F0;
-  --mono:'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --sans:'IBM Plex Sans', system-ui, -apple-system, Segoe UI, sans-serif;
-  --shadow:0 1px 2px rgba(20,23,26,.04), 0 4px 12px rgba(20,23,26,.03);
+  --ground:#EEF2F6;
+  --surface:#FFFFFF;
+  --surface-2:#F8FAFC;
+  --surface-3:#F1F5F9;
+  --header-bg:#102338;
+  --header-fg:#F8FAFC;
+  --header-muted:#B8CBE0;
+  --border:#CBD5E1;
+  --border-soft:#E2E8F0;
+  --ink:#0F172A;
+  --ink-2:#334155;
+  --muted:#4B5B6D;
+  --action:#1B56D6;
+  --action-hover:#1443AD;
+  --action-soft:#EBF2FF;
+  --ok:#0B6B53;
+  --ok-bg:#E6F6F1;
+  --hold:#312E81;
+  --hold-bg:#EEF2FF;
+  --warn:#92400E;
+  --warn-bg:#FEF3C7;
+  --err:#991B1B;
+  --err-bg:#FEE2E2;
+  --dup:#475569;
+  --dup-bg:#F1F5F9;
+  --radius:4px;
+  --shadow:0 1px 2px rgba(15,23,42,.05);
+  --display:'Barlow', system-ui, -apple-system, sans-serif;
+  --sans:'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
  }
  *{box-sizing:border-box}
- body{font-family:var(--sans);margin:0;background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5}
- .site-header{background:var(--surface);border-bottom:1px solid var(--border)}
- .header-inner{max-width:1240px;margin:0 auto;padding:22px 24px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
- .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);font-weight:600;margin-bottom:4px}
- h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-0.02em;line-height:1.2}
- .subtitle{margin-top:4px;color:var(--muted);font-size:13px}
- .header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
- .status-chip{font-family:var(--mono);font-size:11.5px;font-weight:500;padding:5px 10px;border-radius:6px;background:var(--surface-sub);border:1px solid var(--border);color:var(--ink-sec)}
- .repo-link{font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none;padding:6px 12px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);transition:background .15s,border-color .15s}
- .repo-link:hover{background:var(--surface-head);border-color:var(--ink)}
-
- main{max-width:1240px;margin:0 auto;padding:24px 24px 64px}
- h2{margin:26px 0 12px;font-size:15.5px;font-weight:700;letter-spacing:-0.01em;color:var(--ink)}
- h3{margin:0 0 4px;font-size:15px;font-weight:600}
- h4{margin:0 0 8px;font-size:12px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
- .muted{color:var(--muted);font-size:12.5px}
- .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-
- .exec-summary{background:var(--surface);border:1px solid var(--border);border-left:3.5px solid var(--teal);border-radius:10px;padding:16px 20px;box-shadow:var(--shadow);margin-bottom:16px}
- .exec-label{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);margin-bottom:5px}
- .exec-summary p{margin:0;font-size:14px;color:var(--ink);line-height:1.6}
-
- .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
- .kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;box-shadow:var(--shadow)}
- .kpi-label{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}
- .kpi-val{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
- .kpi-sub{font-size:12px;color:var(--muted);margin-top:2px}
-
- .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border-strong);margin-bottom:18px;overflow-x:auto}
- .tab{appearance:none;background:none;border:none;border-bottom:2px solid transparent;padding:10px 14px;font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s}
- .tab:hover{color:var(--ink)}
- .tab.active{color:var(--ink);border-bottom-color:var(--teal)}
- .panel{display:none;animation:fadeIn .18s ease} .panel.active{display:block}
- @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
-
- .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
- .filters{display:flex;gap:6px;flex-wrap:wrap}
- .chip{appearance:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-sec);padding:5px 11px;border-radius:999px;font-family:var(--sans);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
- .chip:hover{border-color:var(--ink);color:var(--ink)}
- .chip.active{background:var(--ink);color:#fff;border-color:var(--ink)}
-
- .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
- table{width:100%;border-collapse:collapse;font-size:13px}
- th,td{padding:10px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
- tbody tr:last-child td{border-bottom:none}
- th{background:var(--surface-head);font-weight:600;font-size:12px;color:var(--ink-sec);white-space:nowrap}
- .row-click{cursor:pointer;transition:background .12s}
- .row-click:hover{background:#F8F7F4}
- .c{text-align:center} .r{text-align:right;white-space:nowrap} .nowrap{white-space:nowrap}
- .obs-col{min-width:190px;font-size:12.5px;color:var(--ink-sec)}
- .rank-badge{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:600;background:var(--surface-head);color:var(--ink)}
- .rank-1{background:var(--teal);color:#fff}
- .offer-code{display:inline-flex;align-items:center;justify-content:center;min-width:28px;padding:2px 7px;border-radius:6px;font-family:var(--mono);font-size:12.5px;font-weight:600;background:var(--surface-head);border:1px solid var(--border);color:var(--ink)}
- .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid transparent}
- .tag{display:inline-block;padding:2px 7px;border-radius:5px;font-family:var(--mono);font-size:11px;font-weight:600;white-space:nowrap}
- .role-tag{color:#1E3A5F;background:#EAF1F8}
- .pending-tag{color:var(--amber);background:var(--amber-bg)}
-
- .note-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
- .note-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;font-size:13px;color:var(--ink-sec)}
- .note-box strong{color:var(--ink);display:block;margin-bottom:4px;font-size:13px}
-
- .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:15px 18px;margin-bottom:12px;box-shadow:var(--shadow)}
- .audit-card summary{cursor:pointer;list-style:none}
- .audit-card summary::-webkit-details-marker{display:none}
- .audit-sum-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
- .rationale-line{font-size:13.5px;color:var(--ink-sec);flex:1;min-width:240px}
- .audit-body{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
- .audit-meta{font-size:12px;color:var(--muted);margin-bottom:12px}
- .audit-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
- .audit-list{margin:0;padding-left:0;list-style:none}
- .audit-list li{margin-bottom:7px;font-size:13px;color:var(--ink-sec);display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
- .rule-id,.field-key{font-family:var(--mono);font-size:11.5px;background:var(--surface-head);padding:2px 6px;border-radius:4px;color:var(--ink)}
- .cite-btn{appearance:none;border:1px solid var(--teal-bd);background:var(--teal-bg);color:var(--teal);font-family:var(--mono);font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:4px;cursor:pointer;transition:background .15s}
- .cite-btn:hover{background:#d2ece6}
- .excerpt{color:var(--muted);font-size:12.5px}
-
- .hitl-banner{background:var(--amber-bg);border:1px solid var(--amber-bd);color:#783B05;border-radius:10px;padding:12px 16px;font-size:13px;margin-bottom:14px}
- .draft-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
- .draft-kicker{display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}
- .mail-headers{background:var(--surface-sub);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:12.5px;margin-bottom:10px;display:grid;gap:4px}
- .mail-headers span:first-child{color:var(--muted);font-weight:600;margin-right:4px}
- .mail-body{white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;line-height:1.6;background:var(--surface-sub);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin:0;color:var(--ink)}
- .btn-row{display:flex;gap:8px;flex-wrap:wrap}
- .btn{appearance:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:7px;font-family:var(--sans);font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}
- .btn:hover{background:var(--surface-head)}
- .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
- .btn.primary:hover{background:#2A3038}
-
- .src-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
- .src-card{padding:0;overflow:hidden}
- .src-head{padding:10px 14px;background:var(--surface-head);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
- .file-title{font-family:var(--mono);font-weight:600;font-size:12.5px;background:none;padding:0}
- .src-body{padding:8px 0;font-family:var(--mono);font-size:12.5px}
- .src-line{display:grid;grid-template-columns:36px 1fr;padding:2px 12px;transition:background .25s}
- .src-line.cited{background:#F2FAF8}
- .src-line.flash{background:#FDE68A !important}
- .ln{color:var(--muted);user-select:none;text-align:right;padding-right:12px}
- .lc{white-space:pre-wrap;color:var(--ink)}
-
- .json-pre{background:#16191D;color:#E6E9EE;border-radius:8px;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.55;max-height:600px;overflow:auto;margin:10px 0 0}
- code{font-family:var(--mono);background:var(--surface-head);padding:1px 5px;border-radius:4px;font-size:12px}
-
- footer{max-width:1240px;margin:0 auto;padding:18px 24px 36px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
- footer a{color:var(--ink-sec);text-decoration:none;font-weight:500} footer a:hover{text-decoration:underline}
-
- @media (max-width:960px){
-  .kpi-grid,.audit-cols,.note-grid,.src-grid{grid-template-columns:1fr}
-  .header-inner,main{padding-left:16px;padding-right:16px}
+ html{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#94A3B8 #EEF2F6}
+ ::selection{background:#DBEAFE;color:#0F172A}
+ body{
+  margin:0;
+  font-family:var(--sans);
+  font-size:14px;
+  line-height:1.5;
+  color:var(--ink);
+  background:var(--ground);
+  -webkit-font-smoothing:antialiased;
+  caret-color:var(--action);
  }
-</style></head>
+ .sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0;
+ }
+ .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+ .strong{font-weight:600;color:var(--ink)}
+ .muted{color:var(--muted)}
+ .nowrap{white-space:nowrap}
+ .r{text-align:right}
+ .c{text-align:center}
+ .ico{flex-shrink:0;display:inline-block;vertical-align:middle}
+
+ :focus-visible{outline:2px solid var(--action);outline-offset:2px}
+
+ /* Top Steel-Navy Shell Header */
+ .top-bar{
+  background:var(--header-bg);
+  color:var(--header-fg);
+  border-bottom:1px solid #0B1929;
+  position:sticky;
+  top:0;
+  z-index:30;
+ }
+ .top-inner{
+  max-width:1440px;
+  margin:0 auto;
+  padding:12px 24px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+ }
+ .brand-wrap{display:flex;align-items:center;gap:12px;min-width:0}
+ .brand-mark{color:#7DD3FC;flex-shrink:0}
+ .brand-copy{min-width:0}
+ .title-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ h1{
+  margin:0;
+  font-family:var(--display);
+  font-size:22px;
+  font-weight:700;
+  letter-spacing:-0.015em;
+  line-height:1.2;
+  color:var(--header-fg);
+  text-wrap:balance;
+ }
+ h2{text-wrap:balance}
+ .rfq-code{
+  font-family:var(--mono);
+  font-size:12px;
+  font-weight:500;
+  padding:2px 8px;
+  border-radius:var(--radius);
+  background:rgba(148,163,184,.18);
+  color:#E2E8F0;
+  white-space:nowrap;
+ }
+ .meta-line{
+  margin-top:3px;
+  font-size:12.5px;
+  color:var(--header-muted);
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 12px;
+ }
+ .top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+ /* View Switcher (3 WAI-ARIA tabs inside top bar) */
+ .view-tabs{
+  display:inline-flex;
+  background:rgba(15,23,42,.38);
+  padding:3px;
+  border-radius:var(--radius);
+  border:1px solid rgba(148,163,184,.25);
+  gap:2px;
+ }
+ .view-tab{
+  appearance:none;
+  border:none;
+  background:transparent;
+  color:var(--header-muted);
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:600;
+  padding:6px 11px;
+  border-radius:3px;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .14s ease,color .14s ease;
+ }
+ .view-tab:hover{color:#FFFFFF;background:rgba(255,255,255,.08)}
+ .view-tab[aria-selected="true"]{background:var(--action);color:#FFFFFF}
+
+ .hdr-actions{display:flex;align-items:center;gap:8px}
+ .hdr-btn{
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:7px 11px;
+  border-radius:var(--radius);
+  border:1px solid rgba(184,203,224,.35);
+  background:rgba(255,255,255,.06);
+  color:#F8FAFC;
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:600;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .14s ease,border-color .14s ease;
+ }
+ .hdr-btn:hover{background:rgba(255,255,255,.14);border-color:#CBD5E1}
+
+ /* Main Shell */
+ main{max-width:1440px;margin:0 auto;padding:18px 24px 48px}
+ .view-panel{display:none}
+ .view-panel.active{display:block}
+
+ /* Asymmetric Executive Decision Strip (60/40) */
+ .decision-strip{
+  display:grid;
+  grid-template-columns:minmax(0,7fr) minmax(0,5fr);
+  gap:14px;
+  margin-bottom:18px;
+  align-items:stretch;
+ }
+ .panel-box{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+ }
+ .verdict-box{padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+ .verdict-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ .verdict-head h2{
+  margin:0;
+  font-family:var(--display);
+  font-size:19px;
+  font-weight:700;
+  letter-spacing:-0.015em;
+  color:var(--ink);
+ }
+ .verdict-copy{margin:0;font-size:13.5px;line-height:1.58;color:var(--ink-2);max-width:66ch}
+ .verdict-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:4px}
+
+ .kpi-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ .kpi-tile{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:14px 15px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:4px;
+ }
+ .kpi-lbl{font-size:12px;font-weight:600;color:var(--muted)}
+ .kpi-val{font-family:var(--sans);font-size:18px;font-weight:700;color:var(--ink);line-height:1.25}
+ .kpi-val .kpi-denom{font-family:var(--sans);font-size:13px;font-weight:500;color:var(--muted)}
+ .kpi-val .kpi-unit{font-family:var(--sans);font-size:15px;font-weight:600}
+ .kpi-sub{font-size:12px;color:var(--muted)}
+
+ /* Split-Pane Workbench */
+ .workbench{
+  display:grid;
+  grid-template-columns:minmax(0,1.72fr) minmax(380px,1fr);
+  gap:16px;
+  align-items:start;
+ }
+ .left-col{min-width:0;display:flex;flex-direction:column;gap:16px}
+
+ /* Toolbar & Filters */
+ .table-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+ .section-title{margin:0;font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--ink)}
+ .filter-group{display:flex;flex-wrap:wrap;gap:6px}
+ .flt-btn{
+  appearance:none;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--ink-2);
+  padding:6px 11px;
+  border-radius:var(--radius);
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:600;
+  cursor:pointer;
+  transition:background .12s ease,border-color .12s ease,color .12s ease;
+ }
+ .flt-btn:hover{border-color:var(--action);color:var(--action)}
+ .flt-btn[aria-pressed="true"]{background:var(--action);border-color:var(--action);color:#FFFFFF}
+
+ /* Comparison Table */
+ .table-shell{overflow-x:auto}
+ table.cmp-table{width:100%;border-collapse:collapse;font-size:13px}
+ table.cmp-table caption{
+  text-align:left;
+  font-size:12px;
+  color:var(--muted);
+  padding:10px 14px;
+  background:var(--surface-2);
+  border-bottom:1px solid var(--border-soft);
+  white-space:normal;
+ }
+ table.cmp-table thead th{
+  background:var(--surface-2);
+  border-bottom:1px solid var(--border);
+  padding:9px 8px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  text-align:left;
+  white-space:nowrap;
+ }
+ table.cmp-table thead th.r{text-align:right}
+ table.cmp-table thead th.c{text-align:center}
+ .th-key{display:block;font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.06em;margin-top:1px}
+ .sort-btn{
+  appearance:none;
+  background:none;
+  border:none;
+  padding:0;
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+ }
+ .sort-btn:hover{color:var(--action)}
+ .sort-btn[data-active="true"]{color:var(--ink)}
+ .sort-ico path{opacity:.38;transition:opacity .12s ease}
+ th[aria-sort="ascending"] .sort-ico .sort-up,
+ th[aria-sort="descending"] .sort-ico .sort-dn{opacity:1;color:var(--action)}
+ table.cmp-table tbody td{
+  padding:10px 8px;
+  border-bottom:1px solid var(--border-soft);
+  vertical-align:top;
+ }
+ table.cmp-table tbody tr:last-child td{border-bottom:none}
+ .cmp-row{cursor:pointer;transition:background .12s ease}
+ .cmp-row:hover{background:var(--surface-2)}
+ .cmp-row.selected{background:var(--action-soft)}
+ .cmp-row.selected td{box-shadow:inset 0 1px 0 #93C5FD,inset 0 -1px 0 #93C5FD}
+ .cmp-row.selected .rank-plate{background:var(--action);color:#FFFFFF}
+ .cmp-row.selected .offer-btn{color:var(--action)}
+ .cmp-row.is-dup{background:#F4F6F9;filter:grayscale(1)}
+ .cmp-row.is-dup .offer-btn,.cmp-row.is-dup .strong{color:#334155}
+ .cmp-row.is-dup.selected{background:var(--action-soft);filter:none}
+
+ .col-offer{padding-left:10px !important}
+ .offer-cell{display:flex;align-items:flex-start;gap:8px}
+ .rank-plate{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:26px;height:22px;padding:0 5px;border-radius:3px;
+  font-family:var(--mono);font-size:12px;font-weight:700;
+  background:var(--surface-3);color:var(--ink);flex-shrink:0;
+  transition:background .12s ease,color .12s ease;
+ }
+ .rank-plate.rank-1{background:var(--ink);color:#FFFFFF}
+ .rank-dash{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;color:var(--muted);font-family:var(--mono)}
+ .offer-id{min-width:0}
+ .offer-btn{
+  appearance:none;background:none;border:none;padding:0;margin:0;
+  text-align:left;font-family:var(--sans);font-size:13px;font-weight:700;
+  color:var(--ink);cursor:pointer;line-height:1.3;white-space:nowrap;
+ }
+ .offer-btn:hover{color:var(--action);text-decoration:underline;text-underline-offset:3px}
+ .cell-sub{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
+
+ /* Status & Tone Tokens */
+ .st-tag{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 9px;border-radius:var(--radius);
+  font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;
+ }
+ .tone-ok{color:var(--ok);background:var(--ok-bg)}
+ .tone-hold{color:var(--hold);background:var(--hold-bg)}
+ .tone-warn{color:var(--warn);background:var(--warn-bg)}
+ .tone-err{color:var(--err);background:var(--err-bg)}
+ .tone-dup{color:var(--dup);background:var(--dup-bg)}
+ .tone-ok-text{color:var(--ok)}
+ .tone-hold-text{color:var(--hold)}
+ .tone-warn-text{color:var(--warn)}
+ .tone-err-text{color:var(--err)}
+ .tone-muted-text{color:var(--muted)}
+ .tone-ink-text{color:var(--ink)}
+
+ /* Compact 4-Cell Rule Strip */
+ .rule-strip{display:inline-flex;align-items:center;gap:3px}
+ .rule-dot{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:21px;height:21px;padding:3px;border-radius:3px;
+ }
+ .empty-row td{padding:22px 16px;text-align:center;color:var(--muted)}
+
+ /* Mobile Quote Cards (hidden on desktop) */
+ .mobile-cards{display:none;flex-direction:column;gap:10px}
+ .m-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);
+ }
+ .m-card.selected{border-color:var(--action);background:var(--action-soft)}
+ .m-card.is-dup{background:#F4F6F9;filter:grayscale(1)}
+ .m-card.is-dup.selected{background:var(--action-soft);filter:none}
+ .m-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ .m-card-id{display:flex;align-items:flex-start;gap:8px}
+ .m-title{font-weight:700;font-size:14px;color:var(--ink)}
+ .m-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:10px;border-top:1px solid var(--border-soft)}
+ .m-metrics>div{display:flex;flex-direction:column;gap:2px}
+ .m-lbl{font-size:12px;color:var(--muted)}
+ .m-card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border-soft)}
+ .m-inspect-btn{
+  appearance:none;border:none;background:var(--action);color:#FFFFFF;
+  font-family:var(--sans);font-size:13px;font-weight:600;
+  padding:10px 14px;border-radius:var(--radius);cursor:pointer;min-height:44px;
+  display:inline-flex;align-items:center;gap:6px;
+ }
+ .m-inspect-btn:hover{background:var(--action-hover)}
+
+ /* Governance Queue */
+ .gov-box{padding:16px 18px}
+ .gov-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+ .gov-head h2{margin:0;font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--ink)}
+ .gov-meta{font-size:12px;color:var(--muted)}
+ .gov-row{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:12px;
+  padding:12px 0;border-top:1px solid var(--border-soft);
+ }
+ .gov-row.is-done .gov-text{text-decoration:line-through;color:var(--muted)}
+ .gov-check{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;padding-top:2px}
+ .gov-cb{width:16px;height:16px;accent-color:var(--action);cursor:pointer}
+ .gov-code{font-size:12px;font-weight:600;color:var(--ink)}
+ .gov-main{min-width:0;font-size:13px;color:var(--ink-2);line-height:1.48}
+ .gov-role-line{margin-bottom:4px}
+ .gov-role{
+  display:inline-block;font-size:12px;font-weight:600;
+  color:var(--ink);background:var(--surface-3);padding:2px 7px;border-radius:3px;
+ }
+ .link-btn{
+  appearance:none;background:none;border:none;padding:4px 2px;
+  font-family:var(--sans);font-size:12.5px;font-weight:600;
+  color:var(--action);cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:5px;
+  text-decoration:underline;text-underline-offset:3px;
+ }
+ .link-btn:hover{color:var(--action-hover)}
+
+ /* Collapsible Method Criteria Bar */
+ .method-note{padding:12px 16px}
+ .method-note summary{
+  cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-2);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;
+ }
+ .method-note summary::-webkit-details-marker{display:none}
+ .chev-ico{color:var(--muted);transition:transform .16s ease}
+ .method-note[open] .chev-ico{transform:rotate(180deg)}
+ .method-list{margin:10px 0 0;padding-left:18px;display:grid;gap:6px;font-size:13px;color:var(--ink-2);max-width:66ch}
+
+ /* Contextual Split-Pane Evidence Inspector (Right Column) */
+ .inspector{
+  position:sticky;
+  top:76px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+ }
+ .insp-head{
+  background:var(--surface-2);
+  border-bottom:1px solid var(--border);
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+ }
+ .insp-back{
+  display:none;
+  appearance:none;
+  background:none;
+  border:none;
+  padding:4px 0;
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:600;
+  color:var(--action);
+  cursor:pointer;
+  align-self:flex-start;
+ }
+ .insp-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ .insp-title-row h2{margin:0;font-family:var(--display);font-size:16px;font-weight:700;color:var(--ink)}
+ .insp-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+ .insp-tabs{
+  display:flex;
+  gap:4px;
+  padding:0 14px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+ }
+ .insp-tab{
+  appearance:none;
+  background:none;
+  border:none;
+  border-bottom:2px solid transparent;
+  padding:11px 10px;
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:600;
+  color:var(--muted);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:color .12s ease,border-color .12s ease;
+ }
+ .insp-tab:hover{color:var(--ink)}
+ .insp-tab[aria-selected="true"]{color:var(--action);border-bottom-color:var(--action)}
+ .insp-body{padding:16px;display:flex;flex-direction:column;gap:14px}
+ .insp-subpanel{display:none;flex-direction:column;gap:14px}
+ .insp-subpanel.active{display:flex}
+ .insp-section-hd{
+  margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.04em;color:var(--muted);
+ }
+ .rationale-box{
+  margin:0;font-size:13.5px;line-height:1.55;color:var(--ink);max-width:64ch;
+ }
+ .context-callout{
+  padding:11px 13px;border-radius:var(--radius);font-size:12.5px;line-height:1.5;
+  background:var(--surface-2);border:1px solid var(--border-soft);color:var(--ink-2);max-width:64ch;
+ }
+ .rule-list{margin:0;padding:0;list-style:none;border-top:1px solid var(--border-soft)}
+ .rule-item{
+  display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;
+  padding:10px 0;border-bottom:1px solid var(--border-soft);
+ }
+ .rule-item-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}
+ .rule-code{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink)}
+ .rule-detail{margin-top:3px;font-size:12.5px;line-height:1.5;color:var(--ink-2);max-width:60ch}
+
+ .cite-list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+ .cite-item{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px}
+ .cite-field{font-weight:600;color:var(--ink)}
+ .cite-btn{
+  appearance:none;border:1px solid #BFDBFE;background:var(--action-soft);color:var(--action);
+  font-family:var(--mono);font-size:12px;font-weight:600;
+  padding:3px 9px;border-radius:var(--radius);cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;
+  transition:background .12s ease,border-color .12s ease;
+ }
+ .cite-btn:hover{background:#DBEAFE;border-color:var(--action)}
+ .cite-excerpt{color:var(--muted)}
+
+ /* Source Viewer (inside Inspector & Full View) */
+ .src-box{
+  border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
+  font-family:var(--mono);font-size:12.5px;background:var(--surface);
+ }
+ .src-line{
+  display:grid;grid-template-columns:46px 1fr;padding:4px 12px;
+  border-bottom:1px solid var(--border-soft);transition:background .15s ease;
+ }
+ .src-line:last-child{border-bottom:none}
+ .src-line.cited{background:var(--ok-bg)}
+ .src-line.focused{background:var(--warn-bg)}
+ .ln{
+  color:var(--muted);user-select:none;display:inline-flex;align-items:center;
+  justify-content:flex-end;gap:5px;padding-right:12px;font-variant-numeric:tabular-nums;
+ }
+ .src-line.cited .ln{color:var(--ok);font-weight:600}
+ .src-line.focused .ln{color:#1E293B;font-weight:700}
+ .ln-dot{width:6px;height:6px;border-radius:999px;background:currentColor;display:inline-block;flex-shrink:0}
+ .lc{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+
+ /* HITL Draft Editor inside Inspector */
+ .hitl-notice{
+  padding:11px 13px;border-radius:var(--radius);
+  background:var(--warn-bg);color:var(--warn);font-size:12.5px;line-height:1.48;
+ }
+ .draft-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .draft-fields .full{grid-column:1 / -1}
+ .field-lbl{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:4px}
+ .field-input{
+  width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);
+  font-family:var(--sans);font-size:13px;color:var(--ink);background:var(--surface);
+ }
+ .field-input:focus{border-color:var(--action)}
+ .draft-guard{
+  padding:9px 12px;border-radius:var(--radius);font-size:12px;
+  background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;
+ }
+ .mail-subj{font-size:13px;font-weight:600;color:var(--ink);padding:8px 10px;background:var(--surface-2);border:1px solid var(--border-soft);border-radius:var(--radius)}
+ .mail-body{
+  margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surface-2);font-family:var(--sans);font-size:13px;line-height:1.58;
+  white-space:pre-wrap;color:var(--ink);max-width:66ch;
+ }
+ .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+ .btn{
+  appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--ink);
+  padding:8px 13px;border-radius:var(--radius);font-family:var(--sans);font-size:12.5px;font-weight:600;
+  display:inline-flex;align-items:center;gap:6px;
+  cursor:pointer;transition:background .12s ease,border-color .12s ease;
+ }
+ .btn:hover{background:var(--surface-3);border-color:var(--muted)}
+ .btn.primary{background:var(--action);border-color:var(--action);color:#FFFFFF}
+ .btn.primary:hover{background:var(--action-hover)}
+ .mini-btn{
+  appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);
+  padding:4px 8px;border-radius:var(--radius);font-family:var(--mono);font-size:12px;
+  display:inline-flex;align-items:center;gap:5px;
+  cursor:pointer;
+ }
+ .mini-btn:hover{border-color:var(--action);color:var(--action)}
+
+ /* Full Sources View & JSON View */
+ .view-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+ .view-head h2{margin:0;font-family:var(--display);font-size:18px;font-weight:700;color:var(--ink)}
+ .search-input{
+  padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);
+  font-family:var(--sans);font-size:13px;min-width:240px;background:var(--surface);color:var(--ink);
+ }
+ .src-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+ .src-card{display:flex;flex-direction:column;overflow:hidden}
+ .src-head{
+  padding:11px 14px;background:var(--surface-2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+ }
+ .src-head-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .src-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .file-title{margin:0;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--ink)}
+ .src-body{padding:6px 0;flex:1;font-family:var(--mono);font-size:12.5px}
+
+ .json-panel{padding:16px 18px}
+ .json-pre{
+  margin:12px 0 0;padding:16px;border-radius:var(--radius);
+  background:#0F172A;color:#E2E8F0;color-scheme:dark;
+  scrollbar-width:thin;scrollbar-color:#475569 #0F172A;
+  font-family:var(--mono);font-size:12.5px;line-height:1.55;
+  max-height:640px;overflow:auto;
+ }
+ .warn-panel{padding:14px 16px;background:var(--warn-bg);border-color:#F59E0B;color:var(--warn)}
+ .warn-panel h3{margin:0 0 6px;font-size:14px}
+ .empty-box{padding:18px;color:var(--muted)}
+
+ /* Footer */
+ footer{
+  max-width:1440px;margin:0 auto;padding:14px 24px 32px;
+  border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  font-size:12px;color:var(--muted);
+ }
+ footer a{color:var(--ink-2);text-decoration:underline;text-underline-offset:2px;font-weight:600}
+ footer a:hover{color:var(--action)}
+
+ .print-only{display:none}
+
+ /* Tablet & Mobile Responsive */
+ @media (max-width:1120px){
+  .decision-strip{grid-template-columns:1fr}
+  .workbench{grid-template-columns:1fr}
+  .inspector{
+   position:fixed;inset:0;top:0;z-index:50;border-radius:0;border:none;
+   overflow-y:auto;display:none;
+  }
+  .inspector.drawer-open{display:flex}
+  .insp-back{display:inline-flex;align-items:center;gap:6px}
+ }
+ @media (max-width:768px){
+  .top-bar{position:static}
+  .top-inner{padding:10px 14px;gap:10px}
+  main{padding:12px 14px 36px}
+  h1{font-size:21px}
+  .top-right{width:100%;gap:8px}
+  .view-tabs{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .view-tab{text-align:center;min-height:38px;padding:7px 4px;font-size:12px}
+  .hdr-actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hdr-btn{justify-content:center;padding:7px 8px;font-size:12px}
+  .verdict-box{padding:12px 14px;gap:8px}
+  .verdict-head h2{font-size:17px}
+  .kpi-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .kpi-tile{padding:10px 9px}
+  .kpi-val{font-size:14.5px}
+  .kpi-val .kpi-denom{display:block;font-size:11.5px}
+  .table-shell{display:none}
+  .mobile-cards{display:flex}
+  .gov-row{grid-template-columns:1fr;gap:6px;align-items:start}
+  .gov-cta{justify-self:start}
+  .src-grid{grid-template-columns:1fr}
+  .draft-fields{grid-template-columns:1fr}
+  .json-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  footer{padding:14px 16px 28px}
+ }
+ @media (pointer:coarse){
+  .hdr-btn,.flt-btn,.btn,.cite-btn,.link-btn,.mini-btn,.insp-tab,.view-tab{min-height:44px;display:inline-flex;align-items:center}
+  .cite-btn{padding:8px 12px}
+  .flt-btn{padding:8px 12px}
+ }
+ @media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none !important;animation:none !important}
+ }
+ @media print{
+  body{background:#FFFFFF;color:#000000;font-size:11pt}
+  .top-bar{position:static;background:#FFFFFF;color:#000000;border-bottom:2px solid #000000}
+  h1,.rfq-code,.meta-line{color:#000000 !important}
+  .rfq-code{background:#F1F5F9;border:1px solid #94A3B8}
+  .view-tabs,.hdr-actions,.filter-group,.gov-cta,.inspector,.mobile-cards,.btn-row,.search-input{display:none !important}
+  .table-shell{display:block !important;overflow:visible}
+  .decision-strip,.workbench{display:block}
+  .panel-box,.kpi-tile{box-shadow:none;border-color:#94A3B8;break-inside:avoid;margin-bottom:12px}
+  .kpi-strip{grid-template-columns:repeat(3,1fr);margin-top:10px}
+  .print-only{display:block;margin-top:18px}
+  .print-offer{border-top:1px solid #94A3B8;padding:10px 0;break-inside:avoid}
+  .print-offer h3{margin:0 0 4px;font-size:12pt}
+  .print-offer ul{margin:6px 0;padding-left:18px}
+ }
+</style>
+</head>
 <body>
-<header class="site-header">
- <div class="header-inner">
-  <div>
-   <div class="eyebrow">Evaluación Auditable de Cotizaciones · Reglas v2026.12.1</div>
-   <h1>Generador eléctrico de al menos 1.200 kW COP</h1>
-   <div class="subtitle">Solicitud <code class="mono">SOL-GEN-FICTICIO-001</code> · Generado <span class="mono">2026-12-11T12:02:58+00:00</span> (UTC)</div>
+<div id="live-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<header class="top-bar">
+ <div class="top-inner">
+  <div class="brand-wrap">
+   <svg class="brand-mark" width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="2" y="2" width="20" height="20" rx="2.5" stroke="currentColor" stroke-width="1.75"/>
+    <path d="M5.5 12H9.5M14.5 12H18.5M9.5 12L14 7.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+    <circle cx="9.5" cy="12" r="1.5" fill="currentColor"/>
+    <circle cx="14.5" cy="12" r="1.5" fill="currentColor"/>
+   </svg>
+   <div class="brand-copy">
+    <div class="title-line">
+     <h1>Generador eléctrico de al menos 1.200 kW COP</h1>
+     <span class="rfq-code">SOL-GEN-FICTICIO-001</span>
+    </div>
+    <div class="meta-line">
+     <span>Requisito <strong class="mono">≥ 1.200 kW COP</strong></span>
+     <span>Tasa <strong class="mono">1 EUR = 1,10 USD</strong></span>
+     <span class="nowrap">11 dic 2026, 23:58 UTC</span>
+    </div>
+   </div>
   </div>
-  <div class="header-actions">
-   <span class="status-chip">Caso ficticio · HITL sin envío</span>
-   <a class="repo-link" href="https://github.com/berriosb/quote-evaluator" target="_blank" rel="noopener">Ver código en GitHub ↗</a>
+
+  <div class="top-right">
+   <nav class="view-tabs" role="tablist" aria-label="Vistas del reporte">
+    <button type="button" class="view-tab" role="tab" id="vtab-mesa" aria-selected="true" aria-controls="view-mesa" tabindex="0" data-view="mesa">Evaluación</button>
+    <button type='button' class='view-tab' role='tab' id='vtab-fuentes' aria-selected='false' aria-controls='view-fuentes' tabindex='-1' data-view='fuentes'>Fuentes (4)</button>
+    <button type="button" class="view-tab" role="tab" id="vtab-json" aria-selected="false" aria-controls="view-json" tabindex="-1" data-view="json">Audit JSON</button>
+   </nav>
+   <div class="hdr-actions">
+    <button type="button" class="hdr-btn" id="btn-export-csv" data-label="Exportar CSV">
+     <svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M2.5 13H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+     <span>Exportar CSV</span>
+    </button>
+    <button type="button" class="hdr-btn" id="btn-print">
+     <svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 5.5V2.5H11.5V5.5M4.5 11H3V6.5H13V11H11.5M4.5 9.5H11.5V13.5H4.5V9.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+     <span>Imprimir dossier</span>
+    </button>
+   </div>
   </div>
  </div>
 </header>
 
 <main>
- <section class="exec-summary" aria-label="Resumen ejecutivo">
-  <div class="exec-label">Decisión preliminar</div>
-  <p>La oferta A es la mejor opción completa y verificable hoy (USD 185.000, 21 días, garantía de 12 meses). La oferta C cumple la potencia (USD 187.000, 35 días), pero falta confirmar: garantía. La oferta B (1.500 kVA PRP, USD 160.000, 14 días) no es comparable hasta que el proveedor confirme la potencia en kW COP; si cumple el requisito, podría cambiar el ranking. La oferta A2 se excluyó por ser duplicado de A. La adjudicación final la decide una persona: este sistema no envía correos ni adjudica.</p>
- </section>
-
- <section class="kpi-grid" aria-label="Indicadores clave">
-  <div class="kpi">
-   <div class="kpi-label">Requisito mínimo</div>
-   <div class="kpi-val">≥ 1.200 kW COP</div>
-   <div class="kpi-sub">Sin equivalencias implícitas (ISO 8528-1)</div>
-  </div>
-  <div class="kpi">
-   <div class="kpi-label">Tipo de cambio</div>
-   <div class="kpi-val">1 EUR = 1,10 USD</div>
-   <div class="kpi-sub">Tasa ficticia exacta con Decimal</div>
-  </div>
-  <div class="kpi">
-   <div class="kpi-label">Cotizaciones evaluadas</div>
-   <div class="kpi-val">3 únicas / 4 recibidas</div>
-   <div class="kpi-sub">Duplicados filtrados por SHA-256</div>
-  </div>
-  <div class="kpi">
-   <div class="kpi-label">Extracción y costo IA</div>
-   <div class="kpi-val">USD 0,00</div>
-   <div class="kpi-sub">Modo deterministic · LLM: 0 (caché 0)</div>
-  </div>
- </section>
-
- <nav class="tabs" role="tablist">
-  <button class="tab active" type="button" data-tab="comparativo">1. Cuadro comparativo y gobernanza</button>
-  <button class="tab" type="button" data-tab="auditoria">2. Auditoría y citas (4)</button>
-  <button class="tab" type="button" data-tab="borradores">3. Borradores HITL sin enviar (2)</button>
-  <button class='tab' type='button' data-tab='fuentes'>4. Documentos fuente (4)</button>
-  <button class="tab" type="button" data-tab="json">5. Audit Log JSON</button>
- </nav>
-
- <section id="panel-comparativo" class="panel active">
-  <div class="toolbar">
-   <div class="filters">
-    <button class="chip active" type="button" data-filter="ALL">Todas (4)</button>
-    <button class="chip" type="button" data-filter="ELIGIBLE">Elegibles (1)</button>
-    <button class="chip" type="button" data-filter="OBSERVED_MISSING_DATA">Observadas (1)</button>
-    <button class="chip" type="button" data-filter="HOLD_TECHNICAL_AMBIGUITY">Retenidas (1)</button>
-    <button class="chip" type="button" data-filter="DUPLICATE">Duplicados (1)</button>
+ <section id="view-mesa" class="view-panel active" role="tabpanel" aria-labelledby="vtab-mesa">
+  <section class="decision-strip" aria-label="Veredicto preliminar y cifras clave">
+   <div class="panel-box verdict-box">
+    <div class="verdict-head">
+     <h2>Adjudicable hoy: Oferta A · USD 185.000</h2>
+     <span class="st-tag tone-ok">Completa · 21 días · Garantía 12 meses</span>
+    </div>
+    <p class="verdict-copy"><strong>Oferta B</strong> es <span class='mono tone-hold-text'>USD 25.000</span> <span class='tone-hold-text strong'>más económica</span> y 7 días más rápida, pero reportó <span class='mono'>1.500 kVA PRP</span> (sin equivalencia a <span class='mono'>kW COP</span>). <strong>Oferta C</strong> cumple potencia (<span class='mono'>USD 187.000</span>) y solo falta confirmar garantía. Excluida por duplicado <span class='mono'>SHA-256</span>: <span class='mono'>A2</span> (copia de A).</p>
+    <div class="verdict-actions">
+     <button type='button' class='link-btn' data-select-offer='B' data-inspector-tab='draft' data-open-drawer='1'><span>Revisar consulta a Oferta B</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button>
+     <button type='button' class='link-btn' data-select-offer='A' data-inspector-tab='rules' data-open-drawer='1'><span>Auditar respaldo de Oferta A</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button>
+    </div>
    </div>
-   <span class="muted">Haz clic en cualquier fila para ver sus reglas y citas a fuente</span>
+
+   <div class="kpi-strip">
+    <div class="kpi-tile">
+     <span class="kpi-lbl">Ahorro en aclaración</span>
+     <div class="kpi-val tone-hold-text"><span class="mono">USD 25.000</span></div>
+     <span class="kpi-sub">Oferta B · 14 días</span>
+    </div>
+    <div class="kpi-tile">
+     <span class="kpi-lbl">Ofertas únicas</span>
+     <div class="kpi-val"><span class="mono">3</span> <span class="kpi-denom">/ 4 recibidas</span></div>
+     <span class="kpi-sub">1 duplicado filtrado por SHA-256</span>
+    </div>
+    <div class="kpi-tile">
+     <span class="kpi-lbl">Por aprobar (HITL)</span>
+     <div class="kpi-val tone-warn-text" id="kpi-pending-count"><span class="mono">3</span> <span class="kpi-unit">acciones</span></div>
+     <span class="kpi-sub">2 consultas aisladas · sin SMTP</span>
+    </div>
+   </div>
+  </section>
+
+  <div class="workbench">
+   <div class="left-col">
+    <section aria-label="Cuadro comparativo de ofertas">
+     <div class="table-bar">
+      <h2 class="section-title">Cuadro comparativo</h2>
+      <div class="filter-group" role="group" aria-label="Filtrar cotizaciones por estado">
+       <button type="button" class="flt-btn" data-filter="ALL" aria-pressed="true">Todas (4)</button>
+       <button type="button" class="flt-btn" data-filter="ELIGIBLE" aria-pressed="false">Elegibles (1)</button>
+       <button type="button" class="flt-btn" data-filter="ACTION" aria-pressed="false">Requieren acción (2)</button>
+       <button type="button" class="flt-btn" data-filter="EXCLUDED" aria-pressed="false">Excluidas (1)</button>
+      </div>
+     </div>
+
+     <div class="panel-box table-shell">
+      <table class="cmp-table" id="cmp-table">
+       <caption>Ofertas ordenadas por prioridad de decisión. Selecciona cualquier fila para inspeccionar reglas, citas literales y borrador HITL en el panel derecho.</caption>
+       <thead>
+        <tr>
+         <th scope="col" aria-sort="ascending"><button type="button" class="sort-btn" data-sort="priority" data-active="true"><span>Oferta</span><svg class='ico sort-ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path class='sort-up' d='M5.5 6.5L8 4L10.5 6.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/><path class='sort-dn' d='M5.5 9.5L8 12L10.5 9.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/></svg></button></th>
+         <th scope="col">Estado</th>
+         <th scope="col">Potencia</th>
+         <th scope="col" class="r" aria-sort="none"><button type="button" class="sort-btn" data-sort="price"><span>Precio USD</span><svg class='ico sort-ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path class='sort-up' d='M5.5 6.5L8 4L10.5 6.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/><path class='sort-dn' d='M5.5 9.5L8 12L10.5 9.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/></svg></button></th>
+         <th scope="col" class="r" aria-sort="none"><button type="button" class="sort-btn" data-sort="delivery"><span>Delta · Plazo</span><svg class='ico sort-ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path class='sort-up' d='M5.5 6.5L8 4L10.5 6.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/><path class='sort-dn' d='M5.5 9.5L8 12L10.5 9.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/></svg></button></th>
+         <th scope="col" class="c" title="Duplicados · Completitud · Moneda · Potencia">Reglas<span class="th-key">D·C·M·P</span></th>
+        </tr>
+       </thead>
+       <tbody id="compare-tbody">
+        <tr class='cmp-row selected' data-offer='A' data-bucket='ELIGIBLE' data-status='ELIGIBLE' data-sort-priority='0' data-sort-price='185000.0' data-sort-delta='0.0' data-sort-unit='154.17' data-sort-delivery='21'><td class='col-offer'><div class='offer-cell'><span class='rank-plate rank-1'>#1</span><div class='offer-id'><button type='button' class='offer-btn' data-select-offer='A' aria-pressed='true'>Oferta A</button><div class='cell-sub'>Proveedor A · 12 meses</div></div></div></td><td class='nowrap'><span class='st-tag tone-ok' title='Elegible'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M1 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/><circle cx='8' cy='8' r='3' fill='currentColor'/></svg><span>Elegible</span></span></td><td class='nowrap'><div class='mono strong'>1.200 kW COP</div><div class='cell-sub'>Cumple ≥ 1.200</div></td><td class='r nowrap'><div class='mono strong'>USD 185.000</div><div class='cell-sub'><span class='mono'>USD 154,17</span>/kW COP</div></td><td class='r nowrap'><div class='mono strong tone-ok-text'>Base</div><div class='cell-sub'>Entrega: <span class='mono'>21 d</span></div></td><td class='c nowrap'><div class='rule-strip'><span class='rule-dot tone-ok' role='img' aria-label='Control de duplicados: Cumple' title='R-DUP-001 · Control de duplicados: Cumple — Oferta única verificada (sha256=1d1ba0156505).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Completitud documental: Cumple' title='R-CMP-001 · Completitud documental: Cumple — Todos los campos requeridos están presentes.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Normalización cambiaria: Cumple' title='R-CUR-001 · Normalización cambiaria: Cumple — USD 185.000 × 1,00 = USD 185.000.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Potencia ISO 8528-1: Cumple' title='R-PWR-001 · Potencia ISO 8528-1: Cumple — 1.200 ≥ 1.200 kW COP.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span></div></td></tr><tr class='cmp-row' data-offer='C' data-bucket='ACTION' data-status='OBSERVED_MISSING_DATA' data-sort-priority='1' data-sort-price='187000.0' data-sort-delta='2000.0' data-sort-unit='149.6' data-sort-delivery='35'><td class='col-offer'><div class='offer-cell'><span class='rank-plate'>#2</span><div class='offer-id'><button type='button' class='offer-btn' data-select-offer='C' aria-pressed='false'>Oferta C</button><div class='cell-sub'>Proveedor C · Declarada &quot;no indicada&quot;</div></div></div></td><td class='nowrap'><span class='st-tag tone-warn' title='Observada · faltan datos'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M1 8H5M11 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/><circle cx='8' cy='8' r='3' stroke='currentColor' stroke-width='1.75'/></svg><span>Observada</span></span></td><td class='nowrap'><div class='mono strong'>1.250 kW COP</div><div class='cell-sub'>Cumple (+50 kW)</div></td><td class='r nowrap'><div class='mono strong'>USD 187.000</div><div class='cell-sub'><span class='mono'>EUR 170.000 × 1,10</span></div></td><td class='r nowrap'><div class='mono strong tone-warn-text'>+USD 2.000</div><div class='cell-sub'>Entrega: <span class='mono'>35 d</span></div></td><td class='c nowrap'><div class='rule-strip'><span class='rule-dot tone-ok' role='img' aria-label='Control de duplicados: Cumple' title='R-DUP-001 · Control de duplicados: Cumple — Oferta única verificada (sha256=763315f5bdcd).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-warn' role='img' aria-label='Completitud documental: Alerta' title='R-CMP-001 · Completitud documental: Alerta — Faltantes detectados: garantía (DECLARED_NOT_INDICATED).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M6 2.5V6.6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/><circle cx='6' cy='9.2' r='1' fill='currentColor'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Normalización cambiaria: Cumple' title='R-CUR-001 · Normalización cambiaria: Cumple — EUR 170.000 × 1,10 = USD 187.000.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Potencia ISO 8528-1: Cumple' title='R-PWR-001 · Potencia ISO 8528-1: Cumple — 1.250 ≥ 1.200 kW COP.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span></div></td></tr><tr class='cmp-row' data-offer='B' data-bucket='ACTION' data-status='HOLD_TECHNICAL_AMBIGUITY' data-sort-priority='2' data-sort-price='160000.0' data-sort-delta='-25000.0' data-sort-unit='9000000000000000.0' data-sort-delivery='14'><td class='col-offer'><div class='offer-cell'><span class='rank-dash'>—</span><div class='offer-id'><button type='button' class='offer-btn' data-select-offer='B' aria-pressed='false'>Oferta B</button><div class='cell-sub'>Proveedor B · No informada</div></div></div></td><td class='nowrap'><span class='st-tag tone-hold' title='En aclaración técnica'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M1 8H5M11 8H15M5 8L10.5 3.5' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/><circle cx='5' cy='8' r='1.5' fill='currentColor'/><circle cx='11' cy='8' r='1.5' fill='currentColor'/></svg><span>En aclaración</span></span></td><td class='nowrap'><div class='mono strong'>1.500 kVA PRP</div><div class='cell-sub'>No comparable</div></td><td class='r nowrap'><div class='mono strong'>USD 160.000</div><div class='cell-sub'>Sin kW COP</div></td><td class='r nowrap'><div class='mono strong tone-hold-text'>−USD 25.000*</div><div class='cell-sub'>Entrega: <span class='mono'>14 d</span></div></td><td class='c nowrap'><div class='rule-strip'><span class='rule-dot tone-ok' role='img' aria-label='Control de duplicados: Cumple' title='R-DUP-001 · Control de duplicados: Cumple — Oferta única verificada (sha256=0c096e3feeaa).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-warn' role='img' aria-label='Completitud documental: Alerta' title='R-CMP-001 · Completitud documental: Alerta — Faltantes detectados: garantía (ABSENT).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M6 2.5V6.6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/><circle cx='6' cy='9.2' r='1' fill='currentColor'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Normalización cambiaria: Cumple' title='R-CUR-001 · Normalización cambiaria: Cumple — USD 160.000 × 1,00 = USD 160.000.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-hold' role='img' aria-label='Potencia ISO 8528-1: Retenida' title='R-PWR-001 · Potencia ISO 8528-1: Retenida — No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M4.2 3V9M7.8 3V9' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/></svg></span></div></td></tr><tr class='cmp-row is-dup' data-offer='A2' data-bucket='EXCLUDED' data-status='DUPLICATE' data-sort-priority='3' data-sort-price='9000000000000000.0' data-sort-delta='9000000000000000.0' data-sort-unit='9000000000000000.0' data-sort-delivery='21'><td class='col-offer'><div class='offer-cell'><span class='rank-dash'>—</span><div class='offer-id'><button type='button' class='offer-btn' data-select-offer='A2' aria-pressed='false'>Oferta A2</button><div class='cell-sub'>Proveedor A · 12 meses</div></div></div></td><td class='nowrap'><span class='st-tag tone-dup' title='Duplicado'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M2 8H14' stroke='currentColor' stroke-width='1.6' stroke-dasharray='2.5 2.5' stroke-linecap='round'/></svg><span>Duplicado</span></span></td><td class='nowrap'><div class='mono strong'>1.200 kW COP</div><div class='cell-sub'>Duplicado de A</div></td><td class='r nowrap'><div class='mono strong'>—</div><div class='cell-sub'>Copia <span class='mono'>SHA-256</span> de A</div></td><td class='r nowrap'><div class='mono strong tone-muted-text'>—</div><div class='cell-sub'>Entrega: <span class='mono'>21 d</span></div></td><td class='c nowrap'><div class='rule-strip'><span class='rule-dot tone-err' role='img' aria-label='Control de duplicados: Falla' title='R-DUP-001 · Control de duplicados: Falla — Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/></svg></span></div></td></tr>
+        <tr id="empty-filter-row" class="empty-row" hidden>
+         <td colspan="6">Ninguna oferta coincide con este filtro. <button type="button" class="link-btn" id="reset-filter-btn">Ver todas las ofertas</button></td>
+        </tr>
+       </tbody>
+      </table>
+     </div>
+
+     <div class="mobile-cards" id="mobile-cards">
+      <article class='m-card selected' data-offer='A' data-bucket='ELIGIBLE' data-status='ELIGIBLE'><div class='m-card-top'><div class='m-card-id'><span class='rank-plate rank-1'>#1</span><div><div class='m-title'>Oferta A · Proveedor A</div><div class='cell-sub mono'>COT-A-001 · oferta_A.txt</div></div></div><span class='st-tag tone-ok'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M1 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/><circle cx='8' cy='8' r='3' fill='currentColor'/></svg><span>Elegible</span></span></div><div class='m-metrics'><div><span class='m-lbl'>Precio USD</span><strong class='mono'>USD 185.000</strong><span class='cell-sub'><span class='mono'>USD 154,17</span>/kW COP</span></div><div><span class='m-lbl'>Delta vs #1</span><strong class='mono tone-ok-text'>Base</strong></div><div><span class='m-lbl'>Potencia</span><strong class='mono'>1.200 kW COP</strong><span class='cell-sub'>Cumple ≥ 1.200</span></div><div><span class='m-lbl'>Entrega / Garantía</span><strong class='mono'>21 d</strong><span class='cell-sub'>12 meses</span></div></div><div class='m-card-foot'><div class='rule-strip'><span class='rule-dot tone-ok' role='img' aria-label='Control de duplicados: Cumple' title='R-DUP-001 · Control de duplicados: Cumple — Oferta única verificada (sha256=1d1ba0156505).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Completitud documental: Cumple' title='R-CMP-001 · Completitud documental: Cumple — Todos los campos requeridos están presentes.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Normalización cambiaria: Cumple' title='R-CUR-001 · Normalización cambiaria: Cumple — USD 185.000 × 1,00 = USD 185.000.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Potencia ISO 8528-1: Cumple' title='R-PWR-001 · Potencia ISO 8528-1: Cumple — 1.200 ≥ 1.200 kW COP.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span></div><button type='button' class='m-inspect-btn' data-select-offer='A' data-open-drawer='1'><span>Inspeccionar evidencia</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></article><article class='m-card' data-offer='C' data-bucket='ACTION' data-status='OBSERVED_MISSING_DATA'><div class='m-card-top'><div class='m-card-id'><span class='rank-plate'>#2</span><div><div class='m-title'>Oferta C · Proveedor C</div><div class='cell-sub mono'>COT-C-001 · oferta_C.txt</div></div></div><span class='st-tag tone-warn'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M1 8H5M11 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/><circle cx='8' cy='8' r='3' stroke='currentColor' stroke-width='1.75'/></svg><span>Observada · faltan datos</span></span></div><div class='m-metrics'><div><span class='m-lbl'>Precio USD</span><strong class='mono'>USD 187.000</strong><span class='cell-sub'><span class='mono'>EUR 170.000 × 1,10</span></span></div><div><span class='m-lbl'>Delta vs #1</span><strong class='mono tone-warn-text'>+USD 2.000</strong></div><div><span class='m-lbl'>Potencia</span><strong class='mono'>1.250 kW COP</strong><span class='cell-sub'>Cumple (+50 kW)</span></div><div><span class='m-lbl'>Entrega / Garantía</span><strong class='mono'>35 d</strong><span class='cell-sub'>Declarada &quot;no indicada&quot;</span></div></div><div class='m-card-foot'><div class='rule-strip'><span class='rule-dot tone-ok' role='img' aria-label='Control de duplicados: Cumple' title='R-DUP-001 · Control de duplicados: Cumple — Oferta única verificada (sha256=763315f5bdcd).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-warn' role='img' aria-label='Completitud documental: Alerta' title='R-CMP-001 · Completitud documental: Alerta — Faltantes detectados: garantía (DECLARED_NOT_INDICATED).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M6 2.5V6.6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/><circle cx='6' cy='9.2' r='1' fill='currentColor'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Normalización cambiaria: Cumple' title='R-CUR-001 · Normalización cambiaria: Cumple — EUR 170.000 × 1,10 = USD 187.000.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Potencia ISO 8528-1: Cumple' title='R-PWR-001 · Potencia ISO 8528-1: Cumple — 1.250 ≥ 1.200 kW COP.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span></div><button type='button' class='m-inspect-btn' data-select-offer='C' data-open-drawer='1'><span>Inspeccionar evidencia</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></article><article class='m-card' data-offer='B' data-bucket='ACTION' data-status='HOLD_TECHNICAL_AMBIGUITY'><div class='m-card-top'><div class='m-card-id'><span class='rank-dash'>—</span><div><div class='m-title'>Oferta B · Proveedor B</div><div class='cell-sub mono'>COT-B-001 · oferta_B.txt</div></div></div><span class='st-tag tone-hold'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M1 8H5M11 8H15M5 8L10.5 3.5' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/><circle cx='5' cy='8' r='1.5' fill='currentColor'/><circle cx='11' cy='8' r='1.5' fill='currentColor'/></svg><span>En aclaración técnica</span></span></div><div class='m-metrics'><div><span class='m-lbl'>Precio USD</span><strong class='mono'>USD 160.000</strong><span class='cell-sub'>Sin kW COP</span></div><div><span class='m-lbl'>Delta vs #1</span><strong class='mono tone-hold-text'>−USD 25.000*</strong></div><div><span class='m-lbl'>Potencia</span><strong class='mono'>1.500 kVA PRP</strong><span class='cell-sub'>No comparable</span></div><div><span class='m-lbl'>Entrega / Garantía</span><strong class='mono'>14 d</strong><span class='cell-sub'>No informada</span></div></div><div class='m-card-foot'><div class='rule-strip'><span class='rule-dot tone-ok' role='img' aria-label='Control de duplicados: Cumple' title='R-DUP-001 · Control de duplicados: Cumple — Oferta única verificada (sha256=0c096e3feeaa).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-warn' role='img' aria-label='Completitud documental: Alerta' title='R-CMP-001 · Completitud documental: Alerta — Faltantes detectados: garantía (ABSENT).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M6 2.5V6.6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/><circle cx='6' cy='9.2' r='1' fill='currentColor'/></svg></span><span class='rule-dot tone-ok' role='img' aria-label='Normalización cambiaria: Cumple' title='R-CUR-001 · Normalización cambiaria: Cumple — USD 160.000 × 1,00 = USD 160.000.'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg></span><span class='rule-dot tone-hold' role='img' aria-label='Potencia ISO 8528-1: Retenida' title='R-PWR-001 · Potencia ISO 8528-1: Retenida — No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M4.2 3V9M7.8 3V9' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/></svg></span></div><button type='button' class='m-inspect-btn' data-select-offer='B' data-open-drawer='1'><span>Inspeccionar evidencia</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></article><article class='m-card is-dup' data-offer='A2' data-bucket='EXCLUDED' data-status='DUPLICATE'><div class='m-card-top'><div class='m-card-id'><span class='rank-dash'>—</span><div><div class='m-title'>Oferta A2 · Proveedor A</div><div class='cell-sub mono'>COT-A-001 · oferta_A2.txt</div></div></div><span class='st-tag tone-dup'><svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M2 8H14' stroke='currentColor' stroke-width='1.6' stroke-dasharray='2.5 2.5' stroke-linecap='round'/></svg><span>Duplicado</span></span></div><div class='m-metrics'><div><span class='m-lbl'>Precio USD</span><strong class='mono'>—</strong><span class='cell-sub'>Copia <span class='mono'>SHA-256</span> de A</span></div><div><span class='m-lbl'>Delta vs #1</span><strong class='mono tone-muted-text'>—</strong></div><div><span class='m-lbl'>Potencia</span><strong class='mono'>1.200 kW COP</strong><span class='cell-sub'>Duplicado de A</span></div><div><span class='m-lbl'>Entrega / Garantía</span><strong class='mono'>21 d</strong><span class='cell-sub'>12 meses</span></div></div><div class='m-card-foot'><div class='rule-strip'><span class='rule-dot tone-err' role='img' aria-label='Control de duplicados: Falla' title='R-DUP-001 · Control de duplicados: Falla — Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).'><svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'><path d='M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/></svg></span></div><button type='button' class='m-inspect-btn' data-select-offer='A2' data-open-drawer='1'><span>Inspeccionar evidencia</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></article>
+      <div id="mobile-empty" class="panel-box empty-box" hidden>
+       Ninguna oferta coincide con este filtro. <button type="button" class="link-btn" id="mobile-reset-btn">Ver todas las ofertas</button>
+      </div>
+     </div>
+    </section>
+
+    <section class="panel-box gov-box" aria-label="Cola de aprobación humana">
+     <div class="gov-head">
+      <h2>Cola de aprobación humana</h2>
+      <span class="gov-meta" id="gov-progress-label">3 pendientes · envío automático deshabilitado</span>
+     </div>
+     <div id="gov-list"><div class='gov-row' data-gov-id='GOV-TEC-B'><label class='gov-check'><input type='checkbox' class='gov-cb' data-gov-check='GOV-TEC-B' aria-label='Marcar GOV-TEC-B como revisada'/><span class='gov-code mono'>GOV-TEC-B</span></label><div class='gov-main'><div class='gov-role-line'><span class='gov-role'>Ingeniería</span></div><div class='gov-text'>Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1.</div></div><button type='button' class='link-btn gov-cta' data-select-offer='B' data-inspector-tab='draft' data-open-drawer='1'><span>Abrir borrador B</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div><div class='gov-row' data-gov-id='GOV-COM-C'><label class='gov-check'><input type='checkbox' class='gov-cb' data-gov-check='GOV-COM-C' aria-label='Marcar GOV-COM-C como revisada'/><span class='gov-code mono'>GOV-COM-C</span></label><div class='gov-main'><div class='gov-role-line'><span class='gov-role'>Compras</span></div><div class='gov-text'>Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación.</div></div><button type='button' class='link-btn gov-cta' data-select-offer='C' data-inspector-tab='draft' data-open-drawer='1'><span>Abrir borrador C</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div><div class='gov-row' data-gov-id='GOV-DEC-A'><label class='gov-check'><input type='checkbox' class='gov-cb' data-gov-check='GOV-DEC-A' aria-label='Marcar GOV-DEC-A como revisada'/><span class='gov-code mono'>GOV-DEC-A</span></label><div class='gov-main'><div class='gov-role-line'><span class='gov-role'>Ingeniería y Compras</span></div><div class='gov-text'>Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas.</div></div><button type='button' class='link-btn gov-cta' data-select-offer='A' data-inspector-tab='rules' data-open-drawer='1'><span>Inspeccionar oferta A</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></div>
+    </section>
+
+    <details class="panel-box method-note">
+     <summary><span>Criterios normativos y de cálculo aplicados a esta solicitud</span><svg class='ico chev-ico' width='14' height='14' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M4 6L8 10L12 6' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></summary>
+     <ul class="method-list">
+      <li><strong>Potencia ISO 8528-1:</strong> requisito mínimo <span class='mono'>≥ 1.200 kW COP</span>. No se convierten unidades ni regímenes distintos sin ficha del fabricante.</li><li><strong>Normalización cambiaria:</strong> <span class='mono'>1 EUR = 1,10 USD</span> (Tipo de cambio ficticio entregado en el enunciado (1 EUR = 1,10 USD).), calculada con aritmética exacta <span class='mono'>Decimal</span>.</li><li><strong>Deduplicación y trazabilidad:</strong> cada documento recibe huella <span class='mono'>SHA-256</span> y cita de archivo y línea antes de calcular el ranking (prioridad: completas → menor precio total → menor plazo; <span class='mono'>USD/kW</span> es informativo).</li>
+     </ul>
+    </details>
+
+    
+   </div>
+
+   <aside class="panel-box inspector" id="evidence-inspector" aria-label="Inspector de evidencia">
+    <div class="insp-head">
+     <button type="button" class="insp-back" id="btn-close-drawer"><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M12.5 8H3.5M7 4.5L3.5 8L7 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg><span>Volver a ofertas</span></button>
+     <div class="insp-title-row">
+      <h2 id="insp-title">Oferta A · Proveedor A</h2>
+      <div id="insp-badge"><span class='st-tag tone-ok'>Elegible</span></div>
+     </div>
+     <div class="insp-meta-row">
+      <span id="insp-meta" class="mono">oferta_A.txt · SHA-256 1d1ba01565057caf…</span>
+      <button type="button" class="mini-btn" id="btn-copy-sha" data-label="Copiar SHA-256">Copiar SHA-256</button>
+     </div>
+    </div>
+
+    <div class="insp-tabs" role="tablist" aria-label="Secciones del inspector">
+     <button type="button" class="insp-tab" role="tab" id="itab-rules" aria-selected="true" aria-controls="ipanel-rules" tabindex="0" data-itab="rules">Reglas y citas</button>
+     <button type="button" class="insp-tab" role="tab" id="itab-source" aria-selected="false" aria-controls="ipanel-source" tabindex="-1" data-itab="source">Documento fuente</button>
+     <button type="button" class="insp-tab" role="tab" id="itab-draft" aria-selected="false" aria-controls="ipanel-draft" tabindex="-1" data-itab="draft">Borrador HITL</button>
+    </div>
+
+    <div class="insp-body">
+     <div id="ipanel-rules" class="insp-subpanel active" role="tabpanel" aria-labelledby="itab-rules"></div>
+     <div id="ipanel-source" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-source"></div>
+     <div id="ipanel-draft" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-draft"></div>
+    </div>
+   </aside>
   </div>
 
-  <div class="table-wrap"><table>
-   <thead><tr>
-    <th class="c">Rank</th><th class="c">Oferta</th><th>Estado</th><th>Potencia reportada</th><th>Comparable</th>
-    <th class="r">Precio (USD)</th><th class="r">USD/kW COP*</th><th class="r">Entrega</th><th>Garantía</th><th>Observaciones</th>
-   </tr></thead>
-   <tbody id="compare-tbody"><tr class='row-click' data-status='ELIGIBLE' data-audit-label='A' title='Clic para inspeccionar auditoría y citas de Oferta A'><td class='c'><span class='rank-badge rank-1'>#1</span></td><td class='c'><span class='offer-code'>A</span></td><td><span class='badge' style='color:#0E6B5E;background:#E6F4F1;border-color:#B5DFD7'>Elegible</span></td><td class='mono nowrap'>1.200 kW COP</td><td class='mono nowrap'>1.200 kW COP</td><td class='r mono'><b>USD 185.000</b></td><td class='r mono'>USD 154,17</td><td class='r mono'>21 d</td><td>12 meses</td><td class='obs-col'>Completa</td></tr><tr class='row-click' data-status='DUPLICATE' data-audit-label='A2' title='Clic para inspeccionar auditoría y citas de Oferta A2'><td class='c'><span class='muted'>—</span></td><td class='c'><span class='offer-code'>A2</span></td><td><span class='badge' style='color:#475467;background:#F2F4F7;border-color:#D8DEE6'>Duplicado</span></td><td class='mono nowrap'>1.200 kW COP</td><td class='mono nowrap'>—</td><td class='r mono'><b>—</b></td><td class='r mono'>—</td><td class='r mono'>21 d</td><td>12 meses</td><td class='obs-col'>Duplicado de A</td></tr><tr class='row-click' data-status='HOLD_TECHNICAL_AMBIGUITY' data-audit-label='B' title='Clic para inspeccionar auditoría y citas de Oferta B'><td class='c'><span class='muted'>—</span></td><td class='c'><span class='offer-code'>B</span></td><td><span class='badge' style='color:#A61D24;background:#FDF0F0;border-color:#F3C2C4'>Retenida · no comparable</span></td><td class='mono nowrap'>1.500 kVA PRP</td><td class='mono nowrap'>No comparable</td><td class='r mono'><b>USD 160.000</b></td><td class='r mono'>—</td><td class='r mono'>14 d</td><td>No informada</td><td class='obs-col'>Solicitar potencia COP en kW; Falta garantía (no informada)</td></tr><tr class='row-click' data-status='OBSERVED_MISSING_DATA' data-audit-label='C' title='Clic para inspeccionar auditoría y citas de Oferta C'><td class='c'><span class='rank-badge rank-2'>#2</span></td><td class='c'><span class='offer-code'>C</span></td><td><span class='badge' style='color:#9A4D08;background:#FEF5E7;border-color:#F6D7A7'>Observada · faltan datos</span></td><td class='mono nowrap'>1.250 kW COP</td><td class='mono nowrap'>1.250 kW COP</td><td class='r mono'><b>USD 187.000</b><br><small class='muted mono'>EUR 170.000 × 1,10</small></td><td class='r mono'>USD 149,60</td><td class='r mono'>35 d</td><td>Declarada &quot;no indicada&quot;</td><td class='obs-col'>Falta garantía (declarada &quot;no indicada&quot;)</td></tr></tbody>
-  </table></div>
-  <p class="muted">* USD/kW COP es informativo (solo ofertas comparables). El ranking prioriza ofertas completas, luego menor precio total y menor plazo.</p>
+  <section class="print-only" aria-label="Anexo de auditoría imprimible">
+   <h2>Anexo de auditoría y trazabilidad a fuente</h2>
+   <div class='print-offer'><h3>Oferta A — Proveedor A (Elegible)</h3><p>Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.</p><p class='mono'>Archivo: oferta_A.txt · SHA-256: 1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301</p><ul><li><strong>R-DUP-001</strong> [Cumple] — Oferta única verificada (sha256=1d1ba0156505).</li><li><strong>R-CMP-001</strong> [Cumple] — Todos los campos requeridos están presentes.</li><li><strong>R-CUR-001</strong> [Cumple] — USD 185.000 × 1,00 = USD 185.000.</li><li><strong>R-PWR-001</strong> [Cumple] — 1.200 ≥ 1.200 kW COP.</li></ul><ul><li><strong>Potencia</strong> (oferta_A.txt:L4) «Potencia nominal: 1.200 kW COP»</li><li><strong>Precio y moneda</strong> (oferta_A.txt:L5) «Precio total: USD 185.000»</li><li><strong>Plazo de entrega</strong> (oferta_A.txt:L6) «Plazo de entrega: 21 dias»</li><li><strong>Garantía</strong> (oferta_A.txt:L7) «Garantia: 12 meses»</li></ul></div><div class='print-offer'><h3>Oferta C — Proveedor C (Observada · faltan datos)</h3><p>Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.</p><p class='mono'>Archivo: oferta_C.txt · SHA-256: 763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2</p><ul><li><strong>R-DUP-001</strong> [Cumple] — Oferta única verificada (sha256=763315f5bdcd).</li><li><strong>R-CMP-001</strong> [Alerta] — Faltantes detectados: garantía (DECLARED_NOT_INDICATED).</li><li><strong>R-CUR-001</strong> [Cumple] — EUR 170.000 × 1,10 = USD 187.000.</li><li><strong>R-PWR-001</strong> [Cumple] — 1.250 ≥ 1.200 kW COP.</li></ul><ul><li><strong>Potencia</strong> (oferta_C.txt:L4) «Potencia nominal: 1.250 kW COP»</li><li><strong>Precio y moneda</strong> (oferta_C.txt:L5) «Precio total: EUR 170.000»</li><li><strong>Plazo de entrega</strong> (oferta_C.txt:L6) «Plazo de entrega: 35 dias»</li><li><strong>Faltante: garantía</strong> (oferta_C.txt:L7) «Garantia: garantia no indicada»</li></ul></div><div class='print-offer'><h3>Oferta B — Proveedor B (En aclaración técnica)</h3><p>Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.</p><p class='mono'>Archivo: oferta_B.txt · SHA-256: 0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce</p><ul><li><strong>R-DUP-001</strong> [Cumple] — Oferta única verificada (sha256=0c096e3feeaa).</li><li><strong>R-CMP-001</strong> [Alerta] — Faltantes detectados: garantía (ABSENT).</li><li><strong>R-CUR-001</strong> [Cumple] — USD 160.000 × 1,00 = USD 160.000.</li><li><strong>R-PWR-001</strong> [Retenida] — No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).</li></ul><ul><li><strong>Potencia</strong> (oferta_B.txt:L4) «Potencia nominal: 1.500 kVA PRP»</li><li><strong>Precio y moneda</strong> (oferta_B.txt:L5) «Precio total: USD 160.000»</li><li><strong>Plazo de entrega</strong> (oferta_B.txt:L6) «Plazo de entrega: 14 dias»</li></ul></div><div class='print-offer'><h3>Oferta A2 — Proveedor A (Duplicado)</h3><p>Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.</p><p class='mono'>Archivo: oferta_A2.txt · SHA-256: 1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301</p><ul><li><strong>R-DUP-001</strong> [Falla] — Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).</li></ul><ul><li><strong>Potencia</strong> (oferta_A2.txt:L4) «Potencia nominal: 1.200 kW COP»</li><li><strong>Precio y moneda</strong> (oferta_A2.txt:L5) «Precio total: USD 185.000»</li><li><strong>Plazo de entrega</strong> (oferta_A2.txt:L6) «Plazo de entrega: 21 dias»</li><li><strong>Garantía</strong> (oferta_A2.txt:L7) «Garantia: 12 meses»</li></ul></div>
+  </section>
+ </section>
 
-  <div class="note-grid">
-   <div class="note-box">
-    <strong>Por qué no se convierte 1.500 kVA PRP a kW COP</strong>
-    Bajo ISO 8528-1, <code>PRP</code> (Prime Rated Power) y <code>COP</code> (Continuous Operating Power) son regímenes distintos y <code>kVA → kW</code> depende del factor de potencia del alternador. Aplicar un factor asumido (ej. 0,8) induciría un error de ingeniería; el motor bloquea la comparación y genera consulta técnica.
-   </div>
-   <div class="note-box">
-    <strong>Deduplicación y trazabilidad verificable</strong>
-    Cada documento se hashea en SHA-256 antes de comparar: <code>A2</code> coincide byte a byte con <code>A</code> y se excluye del ranking sin perder rastro en auditoría. Cada campo extraído apunta al archivo y línea exacta de origen.
-   </div>
+ <section id="view-fuentes" class="view-panel" role="tabpanel" aria-labelledby="vtab-fuentes">
+  <div class="view-head">
+   <h2>Documentos fuente evaluados</h2>
+   <input type="search" id="src-search" class="search-input" placeholder="Buscar texto, moneda o archivo…" aria-label="Buscar en documentos fuente">
   </div>
-
-  <h2>Cola de gobernanza — acciones en estado <code>PENDING_HUMAN_APPROVAL</code></h2>
-  <div class="table-wrap"><table>
-   <thead><tr><th>ID</th><th>Responsable</th><th>Estado</th><th>Acción requerida antes de continuar</th></tr></thead>
-   <tbody><tr><td class='mono nowrap'><code>GOV-TEC-B</code></td><td class='nowrap'><span class='tag role-tag'>Ingeniería</span></td><td class='nowrap'><span class='tag pending-tag'>PENDING_HUMAN_APPROVAL</span></td><td>Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-B a Proveedor B para aclarar potencia en kW COP (reportó 1.500 kVA PRP) y validar ficha técnica ISO 8528-1.</td></tr><tr><td class='mono nowrap'><code>GOV-COM-C</code></td><td class='nowrap'><span class='tag role-tag'>Compras</span></td><td class='nowrap'><span class='tag pending-tag'>PENDING_HUMAN_APPROVAL</span></td><td>Revisar y aprobar envío del borrador BORRADOR-SOL-GEN-FICTICIO-001-C a Proveedor C para confirmar dato faltante (garantía) antes de habilitarla para adjudicación.</td></tr><tr><td class='mono nowrap'><code>GOV-DEC-A</code></td><td class='nowrap'><span class='tag role-tag'>Ingeniería y Compras</span></td><td class='nowrap'><span class='tag pending-tag'>PENDING_HUMAN_APPROVAL</span></td><td>Decidir si adjudicar a la oferta A (USD 185.000, 21 días) o esperar la aclaración técnica de las ofertas retenidas/observadas.</td></tr></tbody>
-  </table></div>
-  
+  <div class='src-grid' id='src-grid'><article class='panel-box src-card' id='doc-oferta_A.txt' data-search='oferta_a.txt proveedor: a
+cotizacion: cot-a-001
+equipo: grupo electrogeno diesel 1.200 kw cop
+potencia nominal: 1.200 kw cop
+precio total: usd 185.000
+plazo de entrega: 21 dias
+garantia: 12 meses
+'><div class='src-head'><div class='src-head-main'><h3 class='file-title'>oferta_A.txt</h3> <span class='st-tag tone-ok'>Elegible</span></div><div class='src-head-actions'><button type='button' class='mini-btn' data-copy-sha='1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301' data-label='Copiar SHA-256' title='Copiar SHA-256 completo'>SHA-256 1d1ba01565057caf…</button><button type='button' class='link-btn' data-jump-offer='A'><span>Ver en inspector</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></div><div class='src-body'><div class='src-line' id='fullsrc-oferta_A.txt-L1' data-file='oferta_A.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: A</span></div><div class='src-line' id='fullsrc-oferta_A.txt-L2' data-file='oferta_A.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-A-001</span></div><div class='src-line' id='fullsrc-oferta_A.txt-L3' data-file='oferta_A.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.200 kW COP</span></div><div class='src-line cited' id='fullsrc-oferta_A.txt-L4' data-file='oferta_A.txt' data-line='4'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>4</span><span class='lc'>Potencia nominal: 1.200 kW COP</span></div><div class='src-line cited' id='fullsrc-oferta_A.txt-L5' data-file='oferta_A.txt' data-line='5'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>5</span><span class='lc'>Precio total: USD 185.000</span></div><div class='src-line cited' id='fullsrc-oferta_A.txt-L6' data-file='oferta_A.txt' data-line='6'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>6</span><span class='lc'>Plazo de entrega: 21 dias</span></div><div class='src-line cited' id='fullsrc-oferta_A.txt-L7' data-file='oferta_A.txt' data-line='7'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>7</span><span class='lc'>Garantia: 12 meses</span></div></div></article><article class='panel-box src-card' id='doc-oferta_C.txt' data-search='oferta_c.txt proveedor: c
+cotizacion: cot-c-001
+equipo: grupo electrogeno diesel 1.250 kw cop
+potencia nominal: 1.250 kw cop
+precio total: eur 170.000
+plazo de entrega: 35 dias
+garantia: garantia no indicada
+'><div class='src-head'><div class='src-head-main'><h3 class='file-title'>oferta_C.txt</h3> <span class='st-tag tone-warn'>Observada · faltan datos</span></div><div class='src-head-actions'><button type='button' class='mini-btn' data-copy-sha='763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2' data-label='Copiar SHA-256' title='Copiar SHA-256 completo'>SHA-256 763315f5bdcd1b78…</button><button type='button' class='link-btn' data-jump-offer='C'><span>Ver en inspector</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></div><div class='src-body'><div class='src-line' id='fullsrc-oferta_C.txt-L1' data-file='oferta_C.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: C</span></div><div class='src-line' id='fullsrc-oferta_C.txt-L2' data-file='oferta_C.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-C-001</span></div><div class='src-line' id='fullsrc-oferta_C.txt-L3' data-file='oferta_C.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.250 kW COP</span></div><div class='src-line cited' id='fullsrc-oferta_C.txt-L4' data-file='oferta_C.txt' data-line='4'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>4</span><span class='lc'>Potencia nominal: 1.250 kW COP</span></div><div class='src-line cited' id='fullsrc-oferta_C.txt-L5' data-file='oferta_C.txt' data-line='5'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>5</span><span class='lc'>Precio total: EUR 170.000</span></div><div class='src-line cited' id='fullsrc-oferta_C.txt-L6' data-file='oferta_C.txt' data-line='6'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>6</span><span class='lc'>Plazo de entrega: 35 dias</span></div><div class='src-line cited' id='fullsrc-oferta_C.txt-L7' data-file='oferta_C.txt' data-line='7'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>7</span><span class='lc'>Garantia: garantia no indicada</span></div></div></article><article class='panel-box src-card' id='doc-oferta_B.txt' data-search='oferta_b.txt proveedor: b
+cotizacion: cot-b-001
+equipo: grupo electrogeno diesel 1.500 kva prp
+potencia nominal: 1.500 kva prp
+precio total: usd 160.000
+plazo de entrega: 14 dias
+'><div class='src-head'><div class='src-head-main'><h3 class='file-title'>oferta_B.txt</h3> <span class='st-tag tone-hold'>En aclaración técnica</span></div><div class='src-head-actions'><button type='button' class='mini-btn' data-copy-sha='0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce' data-label='Copiar SHA-256' title='Copiar SHA-256 completo'>SHA-256 0c096e3feeaa0bd0…</button><button type='button' class='link-btn' data-jump-offer='B'><span>Ver en inspector</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></div><div class='src-body'><div class='src-line' id='fullsrc-oferta_B.txt-L1' data-file='oferta_B.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: B</span></div><div class='src-line' id='fullsrc-oferta_B.txt-L2' data-file='oferta_B.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-B-001</span></div><div class='src-line' id='fullsrc-oferta_B.txt-L3' data-file='oferta_B.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.500 kVA PRP</span></div><div class='src-line cited' id='fullsrc-oferta_B.txt-L4' data-file='oferta_B.txt' data-line='4'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>4</span><span class='lc'>Potencia nominal: 1.500 kVA PRP</span></div><div class='src-line cited' id='fullsrc-oferta_B.txt-L5' data-file='oferta_B.txt' data-line='5'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>5</span><span class='lc'>Precio total: USD 160.000</span></div><div class='src-line cited' id='fullsrc-oferta_B.txt-L6' data-file='oferta_B.txt' data-line='6'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>6</span><span class='lc'>Plazo de entrega: 14 dias</span></div></div></article><article class='panel-box src-card' id='doc-oferta_A2.txt' data-search='oferta_a2.txt proveedor: a
+cotizacion: cot-a-001
+equipo: grupo electrogeno diesel 1.200 kw cop
+potencia nominal: 1.200 kw cop
+precio total: usd 185.000
+plazo de entrega: 21 dias
+garantia: 12 meses
+'><div class='src-head'><div class='src-head-main'><h3 class='file-title'>oferta_A2.txt</h3> <span class='st-tag tone-dup'>Copia exacta de A</span></div><div class='src-head-actions'><button type='button' class='mini-btn' data-copy-sha='1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301' data-label='Copiar SHA-256' title='Copiar SHA-256 completo'>SHA-256 1d1ba01565057caf…</button><button type='button' class='link-btn' data-jump-offer='A2'><span>Ver en inspector</span><svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'><path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div></div><div class='src-body'><div class='src-line' id='fullsrc-oferta_A2.txt-L1' data-file='oferta_A2.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: A</span></div><div class='src-line' id='fullsrc-oferta_A2.txt-L2' data-file='oferta_A2.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-A-001</span></div><div class='src-line' id='fullsrc-oferta_A2.txt-L3' data-file='oferta_A2.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.200 kW COP</span></div><div class='src-line cited' id='fullsrc-oferta_A2.txt-L4' data-file='oferta_A2.txt' data-line='4'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>4</span><span class='lc'>Potencia nominal: 1.200 kW COP</span></div><div class='src-line cited' id='fullsrc-oferta_A2.txt-L5' data-file='oferta_A2.txt' data-line='5'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>5</span><span class='lc'>Precio total: USD 185.000</span></div><div class='src-line cited' id='fullsrc-oferta_A2.txt-L6' data-file='oferta_A2.txt' data-line='6'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>6</span><span class='lc'>Plazo de entrega: 21 dias</span></div><div class='src-line cited' id='fullsrc-oferta_A2.txt-L7' data-file='oferta_A2.txt' data-line='7'><span class='ln'><span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>7</span><span class='lc'>Garantia: 12 meses</span></div></div></article></div>
  </section>
 
- <section id="panel-auditoria" class="panel">
-  <h2>Registro de decisiones, reglas versionadas y trazabilidad a fuente</h2>
-  <details class='card audit-card' id='audit-A' open><summary><div class='audit-sum-left'><span class='offer-code'>A</span><span class='badge' style='color:#0E6B5E;background:#E6F4F1;border-color:#B5DFD7'>Elegible</span><span class='rationale-line'>Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_A.txt</code> · SHA-256 <code class='mono'>1d1ba01565057caf…</code> · Fingerprint <code class='mono'>6b44540bcaf3…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Oferta única verificada (sha256=1d1ba0156505).</span></li><li><code class='rule-id'>R-CMP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Todos los campos requeridos están presentes.</span></li><li><code class='rule-id'>R-CUR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>USD 185.000 × 1,00 = USD 185.000.</span></li><li><code class='rule-id'>R-PWR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>1.200 ≥ 1.200 kW COP.</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='4'>oferta_A.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.200 kW COP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='5'>oferta_A.txt:L5 ↗</button> <span class='excerpt'>«Precio total: USD 185.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='6'>oferta_A.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 21 dias»</span></li><li><code class='field-key'>warranty_months</code> <button type='button' class='cite-btn' data-src-file='oferta_A.txt' data-src-line='7'>oferta_A.txt:L7 ↗</button> <span class='excerpt'>«Garantia: 12 meses»</span></li></ul></div></div></div></details><details class='card audit-card' id='audit-A2' open><summary><div class='audit-sum-left'><span class='offer-code'>A2</span><span class='badge' style='color:#475467;background:#F2F4F7;border-color:#D8DEE6'>Duplicado</span><span class='rationale-line'>Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_A2.txt</code> · SHA-256 <code class='mono'>1d1ba01565057caf…</code> · Fingerprint <code class='mono'>6b44540bcaf3…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#8C1A20;background:#FCE8E8'>FAIL</span> <span>Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505).</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='4'>oferta_A2.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.200 kW COP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='5'>oferta_A2.txt:L5 ↗</button> <span class='excerpt'>«Precio total: USD 185.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='6'>oferta_A2.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 21 dias»</span></li><li><code class='field-key'>warranty_months</code> <button type='button' class='cite-btn' data-src-file='oferta_A2.txt' data-src-line='7'>oferta_A2.txt:L7 ↗</button> <span class='excerpt'>«Garantia: 12 meses»</span></li></ul></div></div></div></details><details class='card audit-card' id='audit-B' open><summary><div class='audit-sum-left'><span class='offer-code'>B</span><span class='badge' style='color:#A61D24;background:#FDF0F0;border-color:#F3C2C4'>Retenida · no comparable</span><span class='rationale-line'>Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_B.txt</code> · SHA-256 <code class='mono'>0c096e3feeaa0bd0…</code> · Fingerprint <code class='mono'>0a2478282bd4…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Oferta única verificada (sha256=0c096e3feeaa).</span></li><li><code class='rule-id'>R-CMP-001</code> <span class='tag' style='color:#9A4D08;background:#FEF5E7'>WARN</span> <span>Faltantes detectados: garantía (ABSENT).</span></li><li><code class='rule-id'>R-CUR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>USD 160.000 × 1,00 = USD 160.000.</span></li><li><code class='rule-id'>R-PWR-001</code> <span class='tag' style='color:#A61D24;background:#FDF0F0'>HOLD</span> <span>No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante).</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_B.txt' data-src-line='4'>oferta_B.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.500 kVA PRP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_B.txt' data-src-line='5'>oferta_B.txt:L5 ↗</button> <span class='excerpt'>«Precio total: USD 160.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_B.txt' data-src-line='6'>oferta_B.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 14 dias»</span></li></ul></div></div></div></details><details class='card audit-card' id='audit-C' open><summary><div class='audit-sum-left'><span class='offer-code'>C</span><span class='badge' style='color:#9A4D08;background:#FEF5E7;border-color:#F6D7A7'>Observada · faltan datos</span><span class='rationale-line'>Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.</span></div></summary><div class='audit-body'><div class='audit-meta'>Archivo <code>oferta_C.txt</code> · SHA-256 <code class='mono'>763315f5bdcd1b78…</code> · Fingerprint <code class='mono'>a4d8910a5921…</code></div><div class='audit-cols'><div><h4>Reglas evaluadas</h4><ul class='audit-list'><li><code class='rule-id'>R-DUP-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>Oferta única verificada (sha256=763315f5bdcd).</span></li><li><code class='rule-id'>R-CMP-001</code> <span class='tag' style='color:#9A4D08;background:#FEF5E7'>WARN</span> <span>Faltantes detectados: garantía (DECLARED_NOT_INDICATED).</span></li><li><code class='rule-id'>R-CUR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>EUR 170.000 × 1,10 = USD 187.000.</span></li><li><code class='rule-id'>R-PWR-001</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>PASS</span> <span>1.250 ≥ 1.200 kW COP.</span></li></ul></div><div><h4>Trazabilidad a fuente</h4><ul class='audit-list'><li><code class='field-key'>power</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='4'>oferta_C.txt:L4 ↗</button> <span class='excerpt'>«Potencia nominal: 1.250 kW COP»</span></li><li><code class='field-key'>price</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='5'>oferta_C.txt:L5 ↗</button> <span class='excerpt'>«Precio total: EUR 170.000»</span></li><li><code class='field-key'>delivery_days</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='6'>oferta_C.txt:L6 ↗</button> <span class='excerpt'>«Plazo de entrega: 35 dias»</span></li><li><code class='field-key'>faltante:warranty_months</code> <button type='button' class='cite-btn' data-src-file='oferta_C.txt' data-src-line='7'>oferta_C.txt:L7 ↗</button> <span class='excerpt'>«Garantia: garantia no indicada»</span></li></ul></div></div></div></details>
- </section>
-
- <section id="panel-borradores" class="panel">
-  <div class="hitl-banner"><b>Control Human-in-the-Loop (HITL) obligatorio:</b> este sistema no incluye cliente SMTP ni realiza envíos automáticos. Cada proveedor recibe un borrador aislado sin exponer precios, nombres ni condiciones de otros ofertantes.</div>
-  <article class='card draft-card'><div class='draft-head'><div><div class='draft-kicker'><span class='tag pending-tag'>DRAFT_NOT_SENT</span> <span class='mono muted'>BORRADOR-SOL-GEN-FICTICIO-001-B · envío automático: deshabilitado</span></div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001</h3></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(0, this)'>Copiar cuerpo</button><button class='btn primary' type='button' onclick='downloadEml(0)'>Descargar .eml</button></div></div><div class='mail-headers'><div><span>Para:</span> <b>Proveedor B</b> <span class='muted'>[completar destinatario]</span></div><div><span>Cabeceras:</span> <code>X-Unsent: 1</code> · <code>X-Draft-Status: DRAFT_NOT_SENT</code></div></div><pre class='mail-body' id='draft-body-0'>Estimado equipo de Proveedor B:
-
-Gracias por su cotización COT-B-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:
-
-1. Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?
-2. La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?
-
-Quedamos atentos a su respuesta.
-
-Saludos cordiales,
-[Nombre del responsable]
-[Cargo] | Ingeniería y Compras</pre></article><article class='card draft-card'><div class='draft-head'><div><div class='draft-kicker'><span class='tag pending-tag'>DRAFT_NOT_SENT</span> <span class='mono muted'>BORRADOR-SOL-GEN-FICTICIO-001-C · envío automático: deshabilitado</span></div><h3>SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001</h3></div><div class='btn-row'><button class='btn' type='button' onclick='copyDraft(1, this)'>Copiar cuerpo</button><button class='btn primary' type='button' onclick='downloadEml(1)'>Descargar .eml</button></div></div><div class='mail-headers'><div><span>Para:</span> <b>Proveedor C</b> <span class='muted'>[completar destinatario]</span></div><div><span>Cabeceras:</span> <code>X-Unsent: 1</code> · <code>X-Draft-Status: DRAFT_NOT_SENT</code></div></div><pre class='mail-body' id='draft-body-1'>Estimado equipo de Proveedor C:
-
-Gracias por su cotización COT-C-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:
-
-1. La cotización señala la garantía como &quot;no indicada&quot;. ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?
-
-Quedamos atentos a su respuesta.
-
-Saludos cordiales,
-[Nombre del responsable]
-[Cargo] | Ingeniería y Compras</pre></article>
- </section>
-
- <section id="panel-fuentes" class="panel"><h2>Documentos fuente evaluados (líneas citadas resaltadas)</h2><div class='src-grid'><article class='card src-card' id='doc-oferta_A.txt'><div class='src-head'><div><code class='file-title'>oferta_A.txt</code> <span class='tag' style='color:#0E6B5E;background:#E6F4F1'>Elegible</span></div><span class='mono muted'>sha256: 1d1ba01565057caf…</span></div><div class='src-body'><div class='src-line' id='src-oferta_A.txt-L1' data-file='oferta_A.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: A</span></div><div class='src-line' id='src-oferta_A.txt-L2' data-file='oferta_A.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-A-001</span></div><div class='src-line' id='src-oferta_A.txt-L3' data-file='oferta_A.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A.txt-L4' data-file='oferta_A.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A.txt-L5' data-file='oferta_A.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: USD 185.000</span></div><div class='src-line cited' id='src-oferta_A.txt-L6' data-file='oferta_A.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 21 dias</span></div><div class='src-line cited' id='src-oferta_A.txt-L7' data-file='oferta_A.txt' data-line='7'><span class='ln'>7</span><span class='lc'>Garantia: 12 meses</span></div></div></article><article class='card src-card' id='doc-oferta_A2.txt'><div class='src-head'><div><code class='file-title'>oferta_A2.txt</code> <span class='tag' style='color:#475467;background:#F2F4F7'>SHA-256 idéntico a A</span></div><span class='mono muted'>sha256: 1d1ba01565057caf…</span></div><div class='src-body'><div class='src-line' id='src-oferta_A2.txt-L1' data-file='oferta_A2.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: A</span></div><div class='src-line' id='src-oferta_A2.txt-L2' data-file='oferta_A2.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-A-001</span></div><div class='src-line' id='src-oferta_A2.txt-L3' data-file='oferta_A2.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A2.txt-L4' data-file='oferta_A2.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.200 kW COP</span></div><div class='src-line cited' id='src-oferta_A2.txt-L5' data-file='oferta_A2.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: USD 185.000</span></div><div class='src-line cited' id='src-oferta_A2.txt-L6' data-file='oferta_A2.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 21 dias</span></div><div class='src-line cited' id='src-oferta_A2.txt-L7' data-file='oferta_A2.txt' data-line='7'><span class='ln'>7</span><span class='lc'>Garantia: 12 meses</span></div></div></article><article class='card src-card' id='doc-oferta_B.txt'><div class='src-head'><div><code class='file-title'>oferta_B.txt</code> <span class='tag' style='color:#A61D24;background:#FDF0F0'>Retenida · no comparable</span></div><span class='mono muted'>sha256: 0c096e3feeaa0bd0…</span></div><div class='src-body'><div class='src-line' id='src-oferta_B.txt-L1' data-file='oferta_B.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: B</span></div><div class='src-line' id='src-oferta_B.txt-L2' data-file='oferta_B.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-B-001</span></div><div class='src-line' id='src-oferta_B.txt-L3' data-file='oferta_B.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.500 kVA PRP</span></div><div class='src-line cited' id='src-oferta_B.txt-L4' data-file='oferta_B.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.500 kVA PRP</span></div><div class='src-line cited' id='src-oferta_B.txt-L5' data-file='oferta_B.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: USD 160.000</span></div><div class='src-line cited' id='src-oferta_B.txt-L6' data-file='oferta_B.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 14 dias</span></div></div></article><article class='card src-card' id='doc-oferta_C.txt'><div class='src-head'><div><code class='file-title'>oferta_C.txt</code> <span class='tag' style='color:#9A4D08;background:#FEF5E7'>Observada · faltan datos</span></div><span class='mono muted'>sha256: 763315f5bdcd1b78…</span></div><div class='src-body'><div class='src-line' id='src-oferta_C.txt-L1' data-file='oferta_C.txt' data-line='1'><span class='ln'>1</span><span class='lc'>Proveedor: C</span></div><div class='src-line' id='src-oferta_C.txt-L2' data-file='oferta_C.txt' data-line='2'><span class='ln'>2</span><span class='lc'>Cotizacion: COT-C-001</span></div><div class='src-line' id='src-oferta_C.txt-L3' data-file='oferta_C.txt' data-line='3'><span class='ln'>3</span><span class='lc'>Equipo: Grupo electrogeno diesel 1.250 kW COP</span></div><div class='src-line cited' id='src-oferta_C.txt-L4' data-file='oferta_C.txt' data-line='4'><span class='ln'>4</span><span class='lc'>Potencia nominal: 1.250 kW COP</span></div><div class='src-line cited' id='src-oferta_C.txt-L5' data-file='oferta_C.txt' data-line='5'><span class='ln'>5</span><span class='lc'>Precio total: EUR 170.000</span></div><div class='src-line cited' id='src-oferta_C.txt-L6' data-file='oferta_C.txt' data-line='6'><span class='ln'>6</span><span class='lc'>Plazo de entrega: 35 dias</span></div><div class='src-line cited' id='src-oferta_C.txt-L7' data-file='oferta_C.txt' data-line='7'><span class='ln'>7</span><span class='lc'>Garantia: garantia no indicada</span></div></div></article></div></section>
-
- <section id="panel-json" class="panel">
-  <div class="card">
-   <div class="draft-head">
-    <div><h3>audit_log.json</h3><p class="muted">Salida estructurada e inmutable generada por el motor determinístico Python.</p></div>
+ <section id="view-json" class="view-panel" role="tabpanel" aria-labelledby="vtab-json">
+  <div class="panel-box json-panel">
+   <div class="view-head">
+    <div>
+     <h2>Registro de auditoría (audit_log.json)</h2>
+     <p class="cell-sub">Salida inmutable · Reglas v2026.12.1 · Extractor deterministic (llamadas LLM: 0, caché: 0, costo IA: USD 0.000000)</p>
+    </div>
     <div class="btn-row">
-     <button class="btn" type="button" onclick="copyJson(this)">Copiar JSON</button>
-     <button class="btn primary" type="button" onclick="downloadJson()">Descargar JSON</button>
+     <input type="search" id="json-search" class="search-input" placeholder="Filtrar líneas del JSON…" aria-label="Filtrar líneas del JSON">
+     <button type="button" class="btn" id="btn-copy-json" data-label="Copiar JSON">Copiar JSON</button>
+     <button type="button" class="btn primary" id="btn-download-json" data-label="Descargar JSON">Descargar JSON</button>
     </div>
    </div>
    <pre class="json-pre" id="audit-json-view">{
@@ -285,7 +915,7 @@ Saludos cordiales,
     &quot;send_emails_enabled&quot;: false
   },
   &quot;rules_version&quot;: &quot;2026.12.1&quot;,
-  &quot;generated_at_utc&quot;: &quot;2026-12-11T12:02:58+00:00&quot;,
+  &quot;generated_at_utc&quot;: &quot;2026-12-11T23:58:59+00:00&quot;,
   &quot;dry_run&quot;: false,
   &quot;extractor_mode&quot;: &quot;deterministic&quot;,
   &quot;total_quotes_received&quot;: 4,
@@ -631,8 +1261,8 @@ Saludos cordiales,
 </main>
 
 <footer>
- <div>Quote Evaluator · Motor determinístico en Python + Pydantic + Decimal · Sin credenciales ni datos reales</div>
- <div><a href="https://github.com/berriosb/quote-evaluator" target="_blank" rel="noopener">Repositorio GitHub</a> · <a href="https://github.com/berriosb/quote-evaluator/blob/main/docs/DECISIONES.md" target="_blank" rel="noopener">Seguridad, Errores y Costos</a></div>
+ <div>Quote Evaluator · Reglas v2026.12.1 · Aritmética Decimal · Control humano obligatorio (sin envío SMTP)</div>
+ <div><span>Caso demostrativo ficticio · <a href='https://github.com/berriosb/quote-evaluator' target='_blank' rel='noopener'>GitHub</a> · <a href='https://github.com/berriosb/quote-evaluator/blob/main/docs/DECISIONES.md' target='_blank' rel='noopener'>Seguridad y arquitectura</a></span></div>
 </footer>
 
 <script id="audit-data" type="application/json">{
@@ -657,7 +1287,7 @@ Saludos cordiales,
     "send_emails_enabled": false
   },
   "rules_version": "2026.12.1",
-  "generated_at_utc": "2026-12-11T12:02:58+00:00",
+  "generated_at_utc": "2026-12-11T23:58:59+00:00",
   "dry_run": false,
   "extractor_mode": "deterministic",
   "total_quotes_received": 4,
@@ -998,85 +1628,623 @@ Saludos cordiales,
   ],
   "warnings": []
 }</script>
+<script id="sources-data" type="application/json">{"oferta_A.txt": "Proveedor: A\nCotizacion: COT-A-001\nEquipo: Grupo electrogeno diesel 1.200 kW COP\nPotencia nominal: 1.200 kW COP\nPrecio total: USD 185.000\nPlazo de entrega: 21 dias\nGarantia: 12 meses\n", "oferta_A2.txt": "Proveedor: A\nCotizacion: COT-A-001\nEquipo: Grupo electrogeno diesel 1.200 kW COP\nPotencia nominal: 1.200 kW COP\nPrecio total: USD 185.000\nPlazo de entrega: 21 dias\nGarantia: 12 meses\n", "oferta_B.txt": "Proveedor: B\nCotizacion: COT-B-001\nEquipo: Grupo electrogeno diesel 1.500 kVA PRP\nPotencia nominal: 1.500 kVA PRP\nPrecio total: USD 160.000\nPlazo de entrega: 14 dias\n", "oferta_C.txt": "Proveedor: C\nCotizacion: COT-C-001\nEquipo: Grupo electrogeno diesel 1.250 kW COP\nPotencia nominal: 1.250 kW COP\nPrecio total: EUR 170.000\nPlazo de entrega: 35 dias\nGarantia: garantia no indicada\n"}</script>
+<script id="ui-meta" type="application/json">{"rfq_id": "SOL-GEN-FICTICIO-001", "default_offer": "A", "decisions": [{"quote_label": "A", "supplier_name": "Proveedor A", "quote_code": "COT-A-001", "source_file": "oferta_A.txt", "sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301", "fingerprint": "6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95", "status": "ELIGIBLE", "status_label": "Elegible", "tone": "ok", "circuit": "closed", "rank": 1, "rationale": "Cumple potencia (1.200 kW COP) y está completa; precio normalizado USD 185.000, entrega 21 días, garantía 12 meses.", "context_note": "", "reported_power": "1.200 kW COP", "comparable_power": "1.200 kW COP", "price_usd": "USD 185.000", "price_sub": "<span class='mono'>USD 154,17<\/span>/kW COP", "delta_txt": "Base", "delta_tone": "ok", "delivery_txt": "21 d", "warranty_txt": "12 meses", "notes_txt": "Completa", "rules": [{"rule_id": "R-DUP-001", "title": "Control de duplicados", "short": "D", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "Oferta única verificada (sha256=1d1ba0156505)."}, {"rule_id": "R-CMP-001", "title": "Completitud documental", "short": "C", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "Todos los campos requeridos están presentes."}, {"rule_id": "R-CUR-001", "title": "Normalización cambiaria", "short": "M", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "USD 185.000 × 1,00 = USD 185.000."}, {"rule_id": "R-PWR-001", "title": "Potencia ISO 8528-1", "short": "P", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "1.200 ≥ 1.200 kW COP."}], "citations": [{"key": "power", "label": "Potencia", "file_name": "oferta_A.txt", "line_number": 4, "raw_excerpt": "Potencia nominal: 1.200 kW COP"}, {"key": "price", "label": "Precio y moneda", "file_name": "oferta_A.txt", "line_number": 5, "raw_excerpt": "Precio total: USD 185.000"}, {"key": "delivery_days", "label": "Plazo de entrega", "file_name": "oferta_A.txt", "line_number": 6, "raw_excerpt": "Plazo de entrega: 21 dias"}, {"key": "warranty_months", "label": "Garantía", "file_name": "oferta_A.txt", "line_number": 7, "raw_excerpt": "Garantia: 12 meses"}], "focus_line": 4, "has_draft": false, "draft": null}, {"quote_label": "C", "supplier_name": "Proveedor C", "quote_code": "COT-C-001", "source_file": "oferta_C.txt", "sha256": "763315f5bdcd1b78f23d920f2015611e665d952f9cc8717867d3eada5c01d0b2", "fingerprint": "a4d8910a59219bb9c253c89311d567b75e8f05c47b0ee6e254c1af7d476824eb", "status": "OBSERVED_MISSING_DATA", "status_label": "Observada · faltan datos", "tone": "warn", "circuit": "warn", "rank": 2, "rationale": "Cumple potencia (1.250 kW COP); precio normalizado USD 187.000. Queda observada hasta completar: garantía.", "context_note": "Cumple el requisito técnico mínimo, pero queda observada hasta completar los antecedentes comerciales faltantes mediante consulta HITL.", "reported_power": "1.250 kW COP", "comparable_power": "1.250 kW COP", "price_usd": "USD 187.000", "price_sub": "<span class='mono'>EUR 170.000 × 1,10<\/span>", "delta_txt": "+USD 2.000", "delta_tone": "warn", "delivery_txt": "35 d", "warranty_txt": "Declarada \"no indicada\"", "notes_txt": "Falta garantía (declarada \"no indicada\")", "rules": [{"rule_id": "R-DUP-001", "title": "Control de duplicados", "short": "D", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "Oferta única verificada (sha256=763315f5bdcd)."}, {"rule_id": "R-CMP-001", "title": "Completitud documental", "short": "C", "outcome_label": "Alerta", "tone": "warn", "mark": "alert", "detail": "Faltantes detectados: garantía (DECLARED_NOT_INDICATED)."}, {"rule_id": "R-CUR-001", "title": "Normalización cambiaria", "short": "M", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "EUR 170.000 × 1,10 = USD 187.000."}, {"rule_id": "R-PWR-001", "title": "Potencia ISO 8528-1", "short": "P", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "1.250 ≥ 1.200 kW COP."}], "citations": [{"key": "power", "label": "Potencia", "file_name": "oferta_C.txt", "line_number": 4, "raw_excerpt": "Potencia nominal: 1.250 kW COP"}, {"key": "price", "label": "Precio y moneda", "file_name": "oferta_C.txt", "line_number": 5, "raw_excerpt": "Precio total: EUR 170.000"}, {"key": "delivery_days", "label": "Plazo de entrega", "file_name": "oferta_C.txt", "line_number": 6, "raw_excerpt": "Plazo de entrega: 35 dias"}, {"key": "faltante:warranty_months", "label": "Faltante: garantía", "file_name": "oferta_C.txt", "line_number": 7, "raw_excerpt": "Garantia: garantia no indicada"}], "focus_line": 7, "has_draft": true, "draft": {"draft_id": "BORRADOR-SOL-GEN-FICTICIO-001-C", "supplier_name": "Proveedor C", "quote_label": "C", "subject": "SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-C-001", "body": "Estimado equipo de Proveedor C:\n\nGracias por su cotización COT-C-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. La cotización señala la garantía como \"no indicada\". ¿Podrían confirmar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras"}}, {"quote_label": "B", "supplier_name": "Proveedor B", "quote_code": "COT-B-001", "source_file": "oferta_B.txt", "sha256": "0c096e3feeaa0bd00600e52b45b8f400280301ce0db525965969085f5bdda9ce", "fingerprint": "0a2478282bd40b377ca472f874d871ef9be927f25a5c30030b60898e668caf64", "status": "HOLD_TECHNICAL_AMBIGUITY", "status_label": "En aclaración técnica", "tone": "hold", "circuit": "open", "rank": null, "rationale": "Retenida: reporta 1.500 kVA PRP y la RFQ exige ≥ 1.200 kW COP. No se asume factor de potencia ni equivalencia de régimen; se solicita al proveedor la potencia COP en kW.", "context_note": "Bajo norma ISO 8528-1, el motor no convierte ni asume factor de potencia entre 1.500 kVA PRP y el requisito 1.200 kW COP. La oferta permanece retenida hasta recibir confirmación del fabricante.", "reported_power": "1.500 kVA PRP", "comparable_power": "No comparable", "price_usd": "USD 160.000", "price_sub": "Sin kW COP", "delta_txt": "−USD 25.000*", "delta_tone": "hold", "delivery_txt": "14 d", "warranty_txt": "No informada", "notes_txt": "Solicitar potencia COP en kW; Falta garantía (no informada)", "rules": [{"rule_id": "R-DUP-001", "title": "Control de duplicados", "short": "D", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "Oferta única verificada (sha256=0c096e3feeaa)."}, {"rule_id": "R-CMP-001", "title": "Completitud documental", "short": "C", "outcome_label": "Alerta", "tone": "warn", "mark": "alert", "detail": "Faltantes detectados: garantía (ABSENT)."}, {"rule_id": "R-CUR-001", "title": "Normalización cambiaria", "short": "M", "outcome_label": "Cumple", "tone": "ok", "mark": "check", "detail": "USD 160.000 × 1,00 = USD 160.000."}, {"rule_id": "R-PWR-001", "title": "Potencia ISO 8528-1", "short": "P", "outcome_label": "Retenida", "tone": "hold", "mark": "pause", "detail": "No comparable: unidad kVA ≠ kW (kVA→kW requiere factor de potencia no declarado); régimen PRP ≠ COP (ISO 8528-1 define regímenes distintos; sin conversión sin datos del fabricante)."}], "citations": [{"key": "power", "label": "Potencia", "file_name": "oferta_B.txt", "line_number": 4, "raw_excerpt": "Potencia nominal: 1.500 kVA PRP"}, {"key": "price", "label": "Precio y moneda", "file_name": "oferta_B.txt", "line_number": 5, "raw_excerpt": "Precio total: USD 160.000"}, {"key": "delivery_days", "label": "Plazo de entrega", "file_name": "oferta_B.txt", "line_number": 6, "raw_excerpt": "Plazo de entrega: 14 dias"}], "focus_line": 4, "has_draft": true, "draft": {"draft_id": "BORRADOR-SOL-GEN-FICTICIO-001-B", "supplier_name": "Proveedor B", "quote_label": "B", "subject": "SOL-GEN-FICTICIO-001 | Aclaraciones sobre su cotización COT-B-001", "body": "Estimado equipo de Proveedor B:\n\nGracias por su cotización COT-B-001 para la solicitud SOL-GEN-FICTICIO-001 (Generador eléctrico de al menos 1.200 kW COP). Para continuar con la evaluación técnica y comercial, necesitamos aclarar lo siguiente:\n\n1. Su oferta indica 1.500 kVA PRP. Para compararla con el requisito (al menos 1.200 kW en régimen COP, según ISO 8528-1), ¿podrían indicar la potencia continua (COP) en kW del equipo ofertado, el factor de potencia nominal del alternador y adjuntar la ficha técnica del fabricante con sus regímenes de potencia?\n2. La cotización no incluye información de garantía. ¿Podrían indicar su plazo (en meses y/u horas de operación) y su cobertura?\n\nQuedamos atentos a su respuesta.\n\nSaludos cordiales,\n[Nombre del responsable]\n[Cargo] | Ingeniería y Compras"}}, {"quote_label": "A2", "supplier_name": "Proveedor A", "quote_code": "COT-A-001", "source_file": "oferta_A2.txt", "sha256": "1d1ba01565057caff35a83dd3fd2419d40d3ebface8d1e90e695f117a0550301", "fingerprint": "6b44540bcaf3e767615106dda72a0f5092c1e91f3ef28b18a338fbe7bc8fdc95", "status": "DUPLICATE", "status_label": "Duplicado", "tone": "dup", "circuit": "dup", "rank": null, "rationale": "Duplicado de la oferta A (documento idéntico byte a byte (mismo SHA-256 de archivo)). Se excluye de la comparación para no contarla dos veces; se conserva en auditoría.", "context_note": "Excluida automáticamente del ranking por ser copia exacta byte a byte (mismo SHA-256) respecto de Oferta A. Se conserva íntegra en auditoría.", "reported_power": "1.200 kW COP", "comparable_power": "—", "price_usd": "—", "price_sub": "Copia <span class='mono'>SHA-256<\/span> de A", "delta_txt": "—", "delta_tone": "muted", "delivery_txt": "21 d", "warranty_txt": "12 meses", "notes_txt": "Duplicado de A", "rules": [{"rule_id": "R-DUP-001", "title": "Control de duplicados", "short": "D", "outcome_label": "Falla", "tone": "err", "mark": "cross", "detail": "Duplicado de la oferta A: documento idéntico byte a byte (mismo SHA-256 de archivo) (sha256=1d1ba0156505)."}], "citations": [{"key": "power", "label": "Potencia", "file_name": "oferta_A2.txt", "line_number": 4, "raw_excerpt": "Potencia nominal: 1.200 kW COP"}, {"key": "price", "label": "Precio y moneda", "file_name": "oferta_A2.txt", "line_number": 5, "raw_excerpt": "Precio total: USD 185.000"}, {"key": "delivery_days", "label": "Plazo de entrega", "file_name": "oferta_A2.txt", "line_number": 6, "raw_excerpt": "Plazo de entrega: 21 dias"}, {"key": "warranty_months", "label": "Garantía", "file_name": "oferta_A2.txt", "line_number": 7, "raw_excerpt": "Garantia: 12 meses"}], "focus_line": 4, "has_draft": false, "draft": null}], "has_sources": true}</script>
 <script>
 const AUDIT = JSON.parse(document.getElementById('audit-data').textContent);
+const SOURCES = JSON.parse(document.getElementById('sources-data').textContent);
+const UI = JSON.parse(document.getElementById('ui-meta').textContent);
+const DEC_MAP = Object.fromEntries(UI.decisions.map(d => [d.quote_label, d]));
+const STORAGE_PREFIX = 'qe:' + UI.rfq_id + ':';
 
-function activateTab(tabName) {
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+const STATE = {
+  view: 'mesa',
+  offer: UI.default_offer,
+  itab: 'rules',
+  filter: 'ALL',
+  focusLine: null,
+  sortKey: 'priority',
+  sortDir: 1,
+  prevItab: null
+};
+
+function announce(msg) {
+  const el = document.getElementById('live-status');
+  if (!el) return;
+  el.textContent = '';
+  requestAnimationFrame(() => { el.textContent = msg; });
 }
 
-document.querySelectorAll('.tab').forEach(btn => {
-  btn.addEventListener('click', () => activateTab(btn.dataset.tab));
-});
-
-document.querySelectorAll('.chip').forEach(chip => {
-  chip.addEventListener('click', () => {
-    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-    chip.classList.add('active');
-    const f = chip.dataset.filter;
-    document.querySelectorAll('#compare-tbody tr').forEach(tr => {
-      tr.style.display = (f === 'ALL' || tr.dataset.status === f) ? '' : 'none';
-    });
-  });
-});
-
-document.querySelectorAll('.row-click').forEach(tr => {
-  tr.addEventListener('click', () => jumpToAudit(tr.dataset.auditLabel));
-});
-
-document.querySelectorAll('.cite-btn').forEach(btn => {
-  btn.addEventListener('click', () => jumpToSource(btn.dataset.srcFile, btn.dataset.srcLine));
-});
-
-function jumpToAudit(label) {
-  activateTab('auditoria');
-  const el = document.getElementById('audit-' + label);
-  if (el) { el.open = true; el.scrollIntoView({behavior:'smooth', block:'center'}); }
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-function jumpToSource(file, line) {
-  activateTab('fuentes');
-  const el = document.getElementById('src-' + file + '-L' + line);
-  if (el) {
-    el.scrollIntoView({behavior:'smooth', block:'center'});
-    el.classList.add('flash');
-    setTimeout(() => el.classList.remove('flash'), 1800);
+function svgMark(kind) {
+  if (kind === 'check') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.3L4.8 8.6L9.5 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'alert') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5V6.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="6" cy="9.2" r="1" fill="currentColor"/></svg>';
+  if (kind === 'pause') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.2 3V9M7.8 3V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+}
+
+function svgIcon(kind) {
+  if (kind === 'check') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.3L6.6 11.4L12.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'arrow-r') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'arrow-l') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.5 8H3.5M7 4.5L3.5 8L7 11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return '<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 11L11 5M6.5 5H11V9.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+function flashButtonLabel(btn, tempText, withCheck = false) {
+  if (!btn) return;
+  if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+  clearTimeout(btn._lblTimer);
+  btn.innerHTML = (withCheck ? svgIcon('check') : '') + '<span>' + esc(tempText) + '</span>';
+  btn._lblTimer = setTimeout(() => {
+    btn.innerHTML = btn.dataset.origHtml;
+  }, 1600);
+}
+
+function copyTextSafe(text, btn, okMsg) {
+  const onOk = () => {
+    flashButtonLabel(btn, 'Copiado', true);
+    announce(okMsg || 'Texto copiado al portapapeles.');
+  };
+  const onFail = () => {
+    flashButtonLabel(btn, 'No se pudo copiar', false);
+    announce('No se pudo acceder al portapapeles; selecciona el texto manualmente.');
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(onOk).catch(() => fallbackCopy(text, onOk, onFail));
+  } else {
+    fallbackCopy(text, onOk, onFail);
   }
 }
 
-function copyDraft(idx, btn) {
-  const text = document.getElementById('draft-body-' + idx).textContent;
-  navigator.clipboard.writeText(text).then(() => { const old = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = old, 1400); });
+function fallbackCopy(text, onOk, onFail) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) onOk(); else onFail();
+  } catch (_) {
+    onFail();
+  }
 }
 
-function downloadEml(idx) {
-  const dr = AUDIT.drafts[idx];
-  const eml = [
-    'Subject: ' + dr.subject,
-    'To: [completar destinatario del proveedor]',
-    'X-Unsent: 1',
-    'X-Draft-Status: DRAFT_NOT_SENT - requiere aprobacion humana',
-    'Content-Type: text/plain; charset="utf-8"',
-    'MIME-Version: 1.0',
-    '',
-    dr.body
-  ].join('\r\n');
+function downloadBlob(content, mime, filename, btn, label) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([eml], {type: 'message/rfc822'}));
-  a.download = 'consulta_proveedor_' + dr.quote_label + '.eml';
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
   a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  flashButtonLabel(btn, 'Descargado', true);
+  announce(label || ('Archivo ' + filename + ' descargado.'));
 }
 
-function copyJson(btn) {
-  navigator.clipboard.writeText(JSON.stringify(AUDIT, null, 2)).then(() => { const old = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = old, 1400); });
+function safeCsvCell(v) {
+  const s = String(v ?? '');
+  const guarded = s && ['=', '+', '-', '@'].includes(s[0]) ? "'" + s : s;
+  return '"' + guarded.replace(/"/g, '""') + '"';
 }
 
-function downloadJson() {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(AUDIT, null, 2)], {type: 'application/json'}));
-  a.download = 'audit_log.json';
-  a.click();
+function exportCsv(btn) {
+  const headers = [
+    'rank','oferta','proveedor','estado','potencia_reportada','potencia_comparable_kw_cop',
+    'precio_original','tasa_aplicada','precio_usd','usd_por_kw_cop','entrega_dias',
+    'garantia_meses','faltantes','duplicado_de','archivo','sha256'
+  ];
+  const lines = [headers.map(safeCsvCell).join(',')];
+  for (const d of AUDIT.decisions) {
+    const miss = (d.missing || []).map(m => m.field + ':' + m.kind).join(';');
+    lines.push([
+      d.rank ?? '', d.quote_label, d.supplier_name, d.status, d.reported_power_display ?? '',
+      d.comparable_power_kw_cop ?? '', d.original_price_display ?? '', d.exchange_rate_applied ?? '',
+      d.normalized_price_usd ?? '', d.usd_per_kw_cop ?? '', d.delivery_days ?? '',
+      d.warranty_months ?? '', miss, d.duplicate_of ?? '', d.source_file, d.document_sha256
+    ].map(safeCsvCell).join(','));
+  }
+  downloadBlob('\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8', 'comparativo_' + UI.rfq_id + '.csv', btn, 'Cuadro comparativo CSV descargado.');
 }
+
+/* WAI-ARIA Tablist Helper */
+function bindTablist(selector, onActivate) {
+  const tabs = Array.from(document.querySelectorAll(selector));
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => onActivate(tab));
+    tab.addEventListener('keydown', (ev) => {
+      let next = null;
+      if (ev.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      else if (ev.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (ev.key === 'Home') next = tabs[0];
+      else if (ev.key === 'End') next = tabs[tabs.length - 1];
+      if (next) {
+        ev.preventDefault();
+        next.focus();
+        onActivate(next);
+      }
+    });
+  });
+}
+
+function setView(viewName, syncHash = true) {
+  if (viewName === 'fuentes' && !UI.has_sources) viewName = 'mesa';
+  STATE.view = viewName;
+  document.querySelectorAll('.view-tab').forEach(btn => {
+    const active = btn.dataset.view === viewName;
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
+  });
+  document.querySelectorAll('.view-panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'view-' + viewName);
+  });
+  if (syncHash) pushHash();
+}
+
+function setInspectorTab(itabName, syncHash = true) {
+  STATE.itab = itabName;
+  document.querySelectorAll('.insp-tab').forEach(btn => {
+    const active = btn.dataset.itab === itabName;
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
+  });
+  document.querySelectorAll('.insp-subpanel').forEach(p => {
+    p.classList.toggle('active', p.id === 'ipanel-' + itabName);
+  });
+  if (syncHash) pushHash();
+}
+
+function openDrawerIfCompact() {
+  const insp = document.getElementById('evidence-inspector');
+  if (window.matchMedia('(max-width: 1120px)').matches) {
+    insp.classList.add('drawer-open');
+    document.body.style.overflow = 'hidden';
+    const back = document.getElementById('btn-close-drawer');
+    if (back) back.focus();
+  }
+}
+
+function closeDrawer() {
+  const insp = document.getElementById('evidence-inspector');
+  insp.classList.remove('drawer-open');
+  document.body.style.overflow = '';
+}
+
+function getDraftMeta(label) {
+  const key = STORAGE_PREFIX + 'draft:' + label;
+  const sharedKey = STORAGE_PREFIX + 'signer';
+  let local = { to: '' };
+  let signer = { name: '', role: '' };
+  try {
+    local = Object.assign(local, JSON.parse(sessionStorage.getItem(key) || '{}'));
+    signer = Object.assign(signer, JSON.parse(sessionStorage.getItem(sharedKey) || '{}'));
+  } catch (_) {}
+  return { to: local.to, name: signer.name, role: signer.role };
+}
+
+function saveDraftMeta(label, patch) {
+  try {
+    if ('to' in patch) {
+      sessionStorage.setItem(STORAGE_PREFIX + 'draft:' + label, JSON.stringify({ to: patch.to }));
+    }
+    if ('name' in patch || 'role' in patch) {
+      const cur = getDraftMeta(label);
+      sessionStorage.setItem(STORAGE_PREFIX + 'signer', JSON.stringify({
+        name: 'name' in patch ? patch.name : cur.name,
+        role: 'role' in patch ? patch.role : cur.role
+      }));
+    }
+  } catch (_) {}
+}
+
+function interpolateDraftBody(rawBody, meta) {
+  let body = rawBody;
+  if (meta.name && meta.name.trim()) {
+    body = body.replace('[Nombre del responsable]', meta.name.trim());
+  }
+  if (meta.role && meta.role.trim()) {
+    body = body.replace('[Cargo]', meta.role.trim());
+  }
+  return body;
+}
+
+function renderInspector() {
+  const d = DEC_MAP[STATE.offer];
+  if (!d) return;
+
+  document.getElementById('insp-title').textContent = 'Oferta ' + d.quote_label + ' · ' + d.supplier_name;
+  document.getElementById('insp-badge').innerHTML = '<span class="st-tag tone-' + esc(d.tone) + '">' + esc(d.status_label) + '</span>';
+  document.getElementById('insp-meta').textContent = d.source_file + ' · SHA-256 ' + d.sha256.slice(0, 16) + '…';
+
+  const shaBtn = document.getElementById('btn-copy-sha');
+  shaBtn.onclick = () => copyTextSafe(d.sha256, shaBtn, 'Hash SHA-256 completo copiado.');
+
+  // 1. Reglas y citas
+  const rulesHtml = d.rules.map(r => (
+    '<li class="rule-item">' +
+    '<span class="rule-dot tone-' + esc(r.tone) + '">' + svgMark(r.mark) + '</span>' +
+    '<div><div class="rule-item-head"><span class="rule-code">' + esc(r.rule_id) + '</span>' +
+    '<strong>' + esc(r.title) + '</strong>' +
+    '<span class="st-tag tone-' + esc(r.tone) + '">' + esc(r.outcome_label) + '</span></div>' +
+    '<div class="rule-detail">' + esc(r.detail) + '</div></div></li>'
+  )).join('');
+
+  const citesHtml = d.citations.map(c => {
+    const loc = c.file_name + ':L' + c.line_number;
+    const locEl = (UI.has_sources && c.line_number != null)
+      ? '<button type="button" class="cite-btn" data-jump-line="' + c.line_number + '"><span>' + esc(loc) + '</span>' + svgIcon('arrow-ur') + '</button>'
+      : '<code class="mono">' + esc(loc) + '</code>';
+    return '<li class="cite-item"><span class="cite-field">' + esc(c.label) + '</span> ' + locEl + ' <span class="cite-excerpt">«' + esc(c.raw_excerpt) + '»</span></li>';
+  }).join('') || '<li class="muted">Sin citas registradas.</li>';
+
+  document.getElementById('ipanel-rules').innerHTML =
+    '<p class="rationale-box">' + esc(d.rationale) + '</p>' +
+    (d.context_note ? '<div class="context-callout">' + esc(d.context_note) + '</div>' : '') +
+    '<div><h3 class="insp-section-hd">Reglas evaluadas</h3><ul class="rule-list">' + rulesHtml + '</ul></div>' +
+    '<div><h3 class="insp-section-hd">Trazabilidad a fuente</h3><ul class="cite-list">' + citesHtml + '</ul></div>' +
+    '<div class="btn-row">' +
+    (UI.has_sources && d.focus_line ? '<button type="button" class="btn primary" id="btn-open-src-focus"><span>Ver línea clave (<span class="mono">' + esc(d.source_file) + ':L' + d.focus_line + '</span>)</span>' + svgIcon('arrow-r') + '</button>' : '') +
+    (d.has_draft ? '<button type="button" class="btn" id="btn-open-draft-tab"><span>Abrir borrador HITL</span>' + svgIcon('arrow-r') + '</button>' : '') +
+    '</div>';
+
+  document.querySelectorAll('#ipanel-rules .cite-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      STATE.prevItab = 'rules';
+      STATE.focusLine = Number(b.dataset.jumpLine);
+      renderSourcePane(d);
+      setInspectorTab('source');
+      announce('Mostrando línea ' + STATE.focusLine + ' de ' + d.source_file + '.');
+    });
+  });
+  const openSrcBtn = document.getElementById('btn-open-src-focus');
+  if (openSrcBtn) {
+    openSrcBtn.addEventListener('click', () => {
+      STATE.prevItab = 'rules';
+      STATE.focusLine = d.focus_line;
+      renderSourcePane(d);
+      setInspectorTab('source');
+    });
+  }
+  const openDrBtn = document.getElementById('btn-open-draft-tab');
+  if (openDrBtn) {
+    openDrBtn.addEventListener('click', () => setInspectorTab('draft'));
+  }
+
+  renderSourcePane(d);
+  renderDraftPane(d);
+}
+
+function renderSourcePane(d) {
+  const panel = document.getElementById('ipanel-source');
+  const raw = SOURCES[d.source_file];
+  if (!raw) {
+    panel.innerHTML = '<div class="context-callout">Texto fuente no adjunto para ' + esc(d.source_file) + '.</div>';
+    return;
+  }
+  const citedSet = new Set(d.citations.map(c => c.line_number).filter(n => n != null));
+  const focusLine = STATE.focusLine ?? d.focus_line;
+  const rows = raw.split(/\r?\n/).map((line, i) => {
+    const ln = i + 1;
+    const isFocus = ln === focusLine;
+    const isCited = citedSet.has(ln);
+    const cls = isFocus ? 'src-line focused' : (isCited ? 'src-line cited' : 'src-line');
+    const dot = (isFocus || isCited) ? '<span class="ln-dot" aria-hidden="true"></span>' : '';
+    const sr = isFocus ? '<span class="sr-only">Línea seleccionada: </span>' : (isCited ? '<span class="sr-only">Línea citada: </span>' : '');
+    return '<div class="' + cls + '" data-ln="' + ln + '"><span class="ln">' + dot + sr + ln + '</span><span class="lc">' + esc(line || ' ') + '</span></div>';
+  }).join('');
+
+  panel.innerHTML =
+    '<div class="insp-meta-row">' +
+    '<span>Líneas citadas marcadas en verde; línea activa resaltada en ámbar.</span>' +
+    (STATE.prevItab ? '<button type="button" class="link-btn" id="btn-back-rules">' + svgIcon('arrow-l') + '<span>Volver a reglas</span></button>' : '') +
+    '</div>' +
+    '<div class="src-box">' + rows + '</div>' +
+    (UI.has_sources ? '<div class="btn-row"><button type="button" class="btn" id="btn-all-sources"><span>Abrir vista completa de documentos</span>' + svgIcon('arrow-r') + '</button></div>' : '');
+
+  const backBtn = document.getElementById('btn-back-rules');
+  if (backBtn) backBtn.addEventListener('click', () => setInspectorTab('rules'));
+  const allBtn = document.getElementById('btn-all-sources');
+  if (allBtn) {
+    allBtn.addEventListener('click', () => {
+      closeDrawer();
+      setView('fuentes');
+      const target = document.getElementById('doc-' + d.source_file);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+}
+
+function renderDraftPane(d) {
+  const panel = document.getElementById('ipanel-draft');
+  if (!d.draft) {
+    panel.innerHTML =
+      '<div class="context-callout"><strong>Sin consulta pendiente:</strong> Oferta ' + esc(d.quote_label) +
+      ' (' + esc(d.status_label) + ') no requiere borrador de aclaración al proveedor.</div>';
+    return;
+  }
+  const meta = getDraftMeta(d.quote_label);
+  const resolvedBody = interpolateDraftBody(d.draft.body, meta);
+  const hasBrackets = /\[[^\]]+\]/.test(resolvedBody) || !meta.to.trim();
+
+  panel.innerHTML =
+    '<div class="hitl-notice"><strong>Control humano obligatorio (HITL):</strong> sin envío automático ni cliente SMTP. Este borrador está aislado y no expone precios ni nombres de otros proveedores.</div>' +
+    '<div class="draft-fields">' +
+    '<div class="full"><label class="field-lbl" for="dr-to">Destinatario (correo del proveedor)</label>' +
+    '<input id="dr-to" class="field-input" type="email" placeholder="ventas@proveedor.cl" value="' + esc(meta.to) + '"></div>' +
+    '<div><label class="field-lbl" for="dr-name">Nombre del responsable</label>' +
+    '<input id="dr-name" class="field-input" type="text" placeholder="Ej. Camila Rojas" value="' + esc(meta.name) + '"></div>' +
+    '<div><label class="field-lbl" for="dr-role">Cargo / Área</label>' +
+    '<input id="dr-role" class="field-input" type="text" placeholder="Ej. Compras Técnicas" value="' + esc(meta.role) + '"></div>' +
+    '</div>' +
+    '<div id="dr-guard" class="draft-guard"' + (hasBrackets ? '' : ' hidden') + '>Completa el correo destinatario y los corchetes <code>[...]</code> antes de enviar desde tu cliente de correo.</div>' +
+    '<div><h3 class="insp-section-hd">Asunto</h3><div class="mail-subj">' + esc(d.draft.subject) + '</div></div>' +
+    '<div><h3 class="insp-section-hd">Cuerpo del borrador (' + esc(d.draft.draft_id) + ')</h3><pre class="mail-body" id="dr-preview">' + esc(resolvedBody) + '</pre></div>' +
+    '<div class="btn-row">' +
+    '<button type="button" class="btn" id="btn-copy-draft" data-label="Copiar cuerpo">Copiar cuerpo</button>' +
+    '<button type="button" class="btn primary" id="btn-dl-eml" data-label="Descargar .eml">Descargar .eml</button>' +
+    '</div>';
+
+  const toIn = document.getElementById('dr-to');
+  const nameIn = document.getElementById('dr-name');
+  const roleIn = document.getElementById('dr-role');
+  const preview = document.getElementById('dr-preview');
+  const guard = document.getElementById('dr-guard');
+
+  const sync = () => {
+    const nextMeta = { to: toIn.value, name: nameIn.value, role: roleIn.value };
+    saveDraftMeta(d.quote_label, nextMeta);
+    const bodyNow = interpolateDraftBody(d.draft.body, nextMeta);
+    preview.textContent = bodyNow;
+    guard.hidden = !(/\[[^\]]+\]/.test(bodyNow) || !nextMeta.to.trim());
+  };
+  toIn.addEventListener('input', sync);
+  nameIn.addEventListener('input', sync);
+  roleIn.addEventListener('input', sync);
+
+  const copyBtn = document.getElementById('btn-copy-draft');
+  copyBtn.addEventListener('click', () => copyTextSafe(preview.textContent, copyBtn, 'Cuerpo del borrador copiado.'));
+
+  const dlBtn = document.getElementById('btn-dl-eml');
+  dlBtn.addEventListener('click', () => {
+    const toVal = toIn.value.trim() || '[completar destinatario del proveedor]';
+    const eml = [
+      'Subject: ' + d.draft.subject,
+      'To: ' + toVal,
+      'X-Unsent: 1',
+      'X-Draft-Status: DRAFT_NOT_SENT - requiere aprobacion humana',
+      'Content-Type: text/plain; charset="utf-8"',
+      'MIME-Version: 1.0',
+      '',
+      preview.textContent
+    ].join('\r\n');
+    downloadBlob(eml, 'message/rfc822', 'consulta_proveedor_' + d.quote_label + '.eml', dlBtn, 'Borrador .eml descargado (sin enviar).');
+  });
+}
+
+function selectOffer(label, itab, openDrawer = false, syncHash = true) {
+  if (!DEC_MAP[label]) return;
+  STATE.offer = label;
+  STATE.focusLine = DEC_MAP[label].focus_line;
+  STATE.prevItab = null;
+
+  document.querySelectorAll('.cmp-row, .m-card').forEach(el => {
+    const active = el.dataset.offer === label;
+    el.classList.toggle('selected', active);
+    const btn = el.querySelector('.offer-btn');
+    if (btn) btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+
+  if (STATE.view !== 'mesa') setView('mesa', false);
+  renderInspector();
+  if (itab) setInspectorTab(itab, false);
+  if (openDrawer) openDrawerIfCompact();
+  if (syncHash) pushHash();
+  announce('Inspeccionando Oferta ' + label + '.');
+}
+
+function applyFilter(bucket) {
+  STATE.filter = bucket;
+  document.querySelectorAll('.flt-btn').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.filter === bucket ? 'true' : 'false');
+  });
+  let shown = 0;
+  document.querySelectorAll('#compare-tbody .cmp-row').forEach(tr => {
+    const ok = bucket === 'ALL' || tr.dataset.bucket === bucket;
+    tr.hidden = !ok;
+    if (ok) shown++;
+  });
+  document.getElementById('empty-filter-row').hidden = shown > 0;
+
+  let mShown = 0;
+  document.querySelectorAll('#mobile-cards .m-card').forEach(card => {
+    const ok = bucket === 'ALL' || card.dataset.bucket === bucket;
+    card.hidden = !ok;
+    if (ok) mShown++;
+  });
+  document.getElementById('mobile-empty').hidden = mShown > 0;
+  announce(shown + ' ofertas visibles.');
+}
+
+function sortTable(key) {
+  if (STATE.sortKey === key) STATE.sortDir *= -1;
+  else { STATE.sortKey = key; STATE.sortDir = 1; }
+  const tbody = document.getElementById('compare-tbody');
+  const emptyRow = document.getElementById('empty-filter-row');
+  const rows = Array.from(tbody.querySelectorAll('.cmp-row'));
+  const attr = 'sort' + key.charAt(0).toUpperCase() + key.slice(1);
+  rows.sort((a, b) => (Number(a.dataset[attr]) - Number(b.dataset[attr])) * STATE.sortDir);
+  rows.forEach(r => tbody.insertBefore(r, emptyRow));
+
+  document.querySelectorAll('#cmp-table thead th').forEach(th => {
+    const btn = th.querySelector('.sort-btn');
+    if (!btn) return;
+    const active = btn.dataset.sort === key;
+    btn.dataset.active = active ? 'true' : 'false';
+    th.setAttribute('aria-sort', active ? (STATE.sortDir === 1 ? 'ascending' : 'descending') : 'none');
+  });
+  announce('Tabla ordenada por ' + key + '.');
+}
+
+/* Local Governance Checklist Persistence */
+function initGovernance() {
+  const key = STORAGE_PREFIX + 'gov-done';
+  let doneSet = new Set();
+  try { doneSet = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch (_) {}
+
+  const updateCounts = () => {
+    const boxes = Array.from(document.querySelectorAll('.gov-cb'));
+    const remaining = boxes.filter(b => !b.checked).length;
+    const total = boxes.length;
+    const done = total - remaining;
+    const kpi = document.getElementById('kpi-pending-count');
+    if (kpi) kpi.innerHTML = '<span class="mono">' + remaining + '</span> <span class="kpi-unit">' + (remaining === 1 ? 'acción' : 'acciones') + '</span>';
+    const lbl = document.getElementById('gov-progress-label');
+    if (lbl) {
+      const remTxt = remaining + (remaining === 1 ? ' pendiente' : ' pendientes');
+      const doneTxt = done ? ' · ' + done + (done === 1 ? ' revisada' : ' revisadas') : '';
+      lbl.textContent = remTxt + doneTxt + ' · envío automático deshabilitado';
+    }
+  };
+
+  document.querySelectorAll('.gov-cb').forEach(cb => {
+    const id = cb.dataset.govCheck;
+    if (doneSet.has(id)) {
+      cb.checked = true;
+      cb.closest('.gov-row').classList.add('is-done');
+    }
+    cb.addEventListener('change', () => {
+      const row = cb.closest('.gov-row');
+      row.classList.toggle('is-done', cb.checked);
+      if (cb.checked) doneSet.add(id); else doneSet.delete(id);
+      try { localStorage.setItem(key, JSON.stringify(Array.from(doneSet))); } catch (_) {}
+      updateCounts();
+    });
+  });
+  updateCounts();
+}
+
+function pushHash() {
+  const next = STATE.view === 'mesa'
+    ? '#mesa/' + encodeURIComponent(STATE.offer) + '/' + STATE.itab
+    : '#' + STATE.view;
+  if (location.hash !== next) {
+    try { history.replaceState(null, '', next); } catch (_) {}
+  }
+}
+
+function restoreFromHash() {
+  const raw = location.hash.replace(/^#/, '');
+  if (!raw) return;
+  const parts = raw.split('/');
+  if (parts[0] === 'fuentes' || parts[0] === 'json') {
+    setView(parts[0], false);
+  } else if (parts[0] === 'mesa') {
+    setView('mesa', false);
+    if (parts[1] && DEC_MAP[decodeURIComponent(parts[1])]) {
+      STATE.offer = decodeURIComponent(parts[1]);
+    }
+    if (parts[2] && ['rules', 'source', 'draft'].includes(parts[2])) {
+      STATE.itab = parts[2];
+    }
+  }
+}
+
+/* Event Wiring */
+bindTablist('.view-tab', btn => setView(btn.dataset.view));
+bindTablist('.insp-tab', btn => setInspectorTab(btn.dataset.itab));
+
+document.querySelectorAll('.flt-btn').forEach(btn => {
+  btn.addEventListener('click', () => applyFilter(btn.dataset.filter));
+});
+document.getElementById('reset-filter-btn').addEventListener('click', () => applyFilter('ALL'));
+document.getElementById('mobile-reset-btn').addEventListener('click', () => applyFilter('ALL'));
+
+document.querySelectorAll('.sort-btn').forEach(btn => {
+  btn.addEventListener('click', () => sortTable(btn.dataset.sort));
+});
+
+document.querySelectorAll('.cmp-row').forEach(tr => {
+  tr.addEventListener('click', (ev) => {
+    if (ev.target.closest('a, input')) return;
+    selectOffer(tr.dataset.offer, null, true);
+  });
+});
+
+document.querySelectorAll('[data-select-offer]').forEach(btn => {
+  btn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    selectOffer(btn.dataset.selectOffer, btn.dataset.inspectorTab || null, btn.dataset.openDrawer === '1');
+  });
+});
+
+document.querySelectorAll('[data-jump-offer]').forEach(btn => {
+  btn.addEventListener('click', () => selectOffer(btn.dataset.jumpOffer, 'source', true));
+});
+
+document.querySelectorAll('[data-copy-sha]').forEach(btn => {
+  btn.addEventListener('click', () => copyTextSafe(btn.dataset.copySha, btn, 'Hash SHA-256 completo copiado.'));
+});
+
+document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+document.getElementById('btn-export-csv').addEventListener('click', function() { exportCsv(this); });
+document.getElementById('btn-print').addEventListener('click', () => window.print());
+
+document.getElementById('btn-copy-json').addEventListener('click', function() {
+  copyTextSafe(JSON.stringify(AUDIT, null, 2), this, 'Audit log JSON copiado.');
+});
+document.getElementById('btn-download-json').addEventListener('click', function() {
+  downloadBlob(JSON.stringify(AUDIT, null, 2), 'application/json', 'audit_log_' + UI.rfq_id + '.json', this, 'audit_log.json descargado.');
+});
+
+const srcSearch = document.getElementById('src-search');
+if (srcSearch) {
+  srcSearch.addEventListener('input', () => {
+    const q = srcSearch.value.trim().toLowerCase();
+    document.querySelectorAll('#src-grid .src-card').forEach(card => {
+      card.hidden = q && !card.dataset.search.includes(q);
+    });
+  });
+}
+
+const jsonSearch = document.getElementById('json-search');
+const jsonFullText = JSON.stringify(AUDIT, null, 2);
+if (jsonSearch) {
+  jsonSearch.addEventListener('input', () => {
+    const q = jsonSearch.value.trim().toLowerCase();
+    const pre = document.getElementById('audit-json-view');
+    if (!q) { pre.textContent = jsonFullText; return; }
+    const matched = jsonFullText.split('\n').filter(l => l.toLowerCase().includes(q));
+    pre.textContent = matched.length ? matched.join('\n') : '// Sin coincidencias para "' + jsonSearch.value + '"';
+  });
+}
+
+document.addEventListener('keydown', (ev) => {
+  const tag = (ev.target && ev.target.tagName) || '';
+  if (ev.key === 'Escape') {
+    closeDrawer();
+    return;
+  }
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.key === '1') setView('mesa');
+  else if (ev.key === '2' && UI.has_sources) setView('fuentes');
+  else if (ev.key === '3') setView('json');
+});
+
+restoreFromHash();
+initGovernance();
+selectOffer(STATE.offer, STATE.itab, false, false);
 </script>
-</body></html>
+</body>
+</html>

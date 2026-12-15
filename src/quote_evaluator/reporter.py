@@ -148,11 +148,6 @@ _ICO_ARROW_L = (
     "<path d='M12.5 8H3.5M7 4.5L3.5 8L7 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
     "</svg>"
 )
-_ICO_CHEVRON = (
-    "<svg class='ico chev-ico' width='14' height='14' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-    "<path d='M4 6L8 10L12 6' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
-    "</svg>"
-)
 _ICO_CHEV_R = (
     "<svg class='ico' width='16' height='16' viewBox='0 0 24 24' fill='none' aria-hidden='true'>"
     "<path d='M9 6l6 6-6 6' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>"
@@ -1188,7 +1183,6 @@ def render_html_report(
  .kpi-lbl{{font-size:12px;color:var(--muted)}}
  .kpi-val{{font-size:18px;font-weight:600;letter-spacing:-0.01em;color:var(--ink)}}
  .kpi-val .kpi-denom{{font-size:12.5px;font-weight:500;color:var(--muted);margin-left:4px}}
- .kpi-val .kpi-unit{{font-size:13px;font-weight:600;margin-left:3px}}
  .kpi-sub{{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
  .kpi-go{{color:#98A2B3;display:inline-flex}}
 
@@ -1203,6 +1197,7 @@ def render_html_report(
  .tone-hold-text{{color:var(--hold)}}
  .tone-warn-text{{color:var(--warn)}}
  .tone-err-text{{color:var(--err)}}
+ .tone-dup-text{{color:var(--dup)}}
  .tone-muted-text{{color:var(--muted)}}
  .tone-ink-text{{color:var(--ink)}}
 
@@ -1211,7 +1206,7 @@ def render_html_report(
  .left-col{{min-width:0;display:flex;flex-direction:column;gap:20px}}
 
  /* Comparison table card */
- .table-card{{overflow:hidden}}
+ .table-card{{overflow:hidden;scroll-margin-top:84px}}
  .table-head{{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 20px 14px}}
  .table-head-copy{{min-width:0}}
  .section-title{{margin:0;font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:-0.01em;color:var(--ink)}}
@@ -1315,7 +1310,7 @@ def render_html_report(
  .m-inspect-btn:hover{{background:var(--action-hover)}}
 
  /* Governance queue */
- .gov-box{{padding:4px 20px 8px}}
+ .gov-box{{padding:4px 20px 8px;scroll-margin-top:84px}}
  .gov-head{{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0 10px}}
  .gov-head h2{{margin:0;font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:-0.01em;color:var(--ink)}}
  .gov-meta{{margin:3px 0 0;font-size:12.5px;color:var(--muted)}}
@@ -1466,6 +1461,7 @@ def render_html_report(
  footer a:hover{{color:var(--action)}}
 
  .print-only{{display:none}}
+ .print-only .print-summary{{margin:0 0 14px;font-size:11pt;line-height:1.5;color:#333333}}
 
  /* Tablet & Mobile */
  @media (max-width:1120px){{

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -385,5 +386,21 @@ def test_html_report_sorts_by_decision_priority_and_exposes_aria_controls(case):
     assert pos_a < pos_c < pos_b < pos_a2
     assert 'role="tablist"' in html_out and 'role="tab"' in html_out and 'role="tabpanel"' in html_out
     assert "class='offer-btn'" in html_out
+
+
+def test_html_report_exposes_hero_quick_comparison_and_kpis(case):
+    _, written, _ = case
+    html_out = written["report_html"].read_text(encoding="utf-8")
+    # Rediseño: una fila por oferta en la comparación rápida, misma prioridad de decisión
+    quick = re.findall(r"class='quick-row' data-select-offer='([^']+)'", html_out)
+    assert quick == ["A", "C", "B", "A2"]
+    # Cuatro tarjetas KPI con enlaces internos existentes
+    assert html_out.count("class='kpi card'") == 4
+    assert 'id=\'kpi-pending-count\'' in html_out
+    assert 'id="gov-progress-fill"' in html_out
+    assert 'id="gov-queue"' in html_out
+    assert 'id="cmp-table"' in html_out
+    # El hero no repite el detalle completo: el resumen queda en el anexo imprimible
+    assert "class=\"print-summary\"" in html_out
 
 

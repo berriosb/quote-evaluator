@@ -36,7 +36,7 @@ Caso evaluado ([`data/CASO_ENUNCIADO.txt`](data/CASO_ENUNCIADO.txt)): solicitud 
 
 ### Vista previa y salidas navegables (sin instalar nada)
 
-* **Demo web interactiva (lista para Vercel / GitHub Pages):** [`docs/index.html`](docs/index.html) (pestañas de comparativo con filtros, auditoría con citas a fuente, borradores HITL con copiar/descargar `.eml` y visor de `audit_log.json`).
+* **Demo web interactiva en vivo:** [quote-evaluator-two.vercel.app](https://quote-evaluator-two.vercel.app) (generada desde [`docs/index.html`](docs/index.html); incluye comparativo con filtros, auditoría con citas a fuente, borradores HITL con copiar/descargar `.eml` y visor de `audit_log.json`).
 * **Salidas de ejemplo generadas sobre el caso ficticio:**
   * [`examples/sample_output/reporte_comparativo.md`](examples/sample_output/reporte_comparativo.md)
   * [`examples/sample_output/audit_log.json`](examples/sample_output/audit_log.json)

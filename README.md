@@ -114,6 +114,8 @@ Incluso en modo `llm`:
 
 ```text
 quote-evaluator/
+├── .github/workflows/
+│   └── ci.yml                      # CI en GitHub Actions (compileall + pytest en Python 3.11 y 3.12)
 ├── data/
 │   ├── CASO_ENUNCIADO.txt          # Transcripción literal del caso ficticio
 │   ├── request_config.json         # Requisito (>= 1.200 kW COP), tasa y política HITL
@@ -133,6 +135,7 @@ quote-evaluator/
 │   └── sample_output/              # Salidas reales generadas sobre el caso ficticio (navegables)
 ├── docs/
 │   ├── index.html                  # Demo web interactiva autocontenida (lista para Vercel / GitHub Pages)
+│   ├── 404.html                    # Página de error 404 alineada al diseño del reporte
 │   ├── DECISIONES.md               # Seguridad, manejo de errores, costos y gobernanza
 │   └── reporte_html.png            # Captura real del reporte HTML interactivo
 ├── output/                         # Generado al ejecutar `quote-eval run` (excluido en .gitignore)

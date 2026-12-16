@@ -6,7 +6,7 @@
 - **Tipo de cambio:** Tipo de cambio ficticio entregado en el enunciado (1 EUR = 1,10 USD).
 - **Cotizaciones recibidas / únicas:** 4 / 3
 - **Motor de reglas:** `v2026.12.1` · **Extracción:** `deterministic` (llamadas LLM: 0, caché: 0, costo: USD 0.000000)
-- **Generado (UTC):** 2026-12-11T13:35:04+00:00
+- **Generado (UTC):** 2026-12-16T00:25:25+00:00
 
 ## 1. Cuadro comparativo
 

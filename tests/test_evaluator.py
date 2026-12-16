@@ -387,3 +387,12 @@ def test_html_report_sorts_by_decision_priority_and_exposes_aria_controls(case):
     assert "class='offer-btn'" in html_out
 
 
+def test_html_report_bundles_self_hosted_fonts(case):
+    _, written, _ = case
+    html_out = written["report_html"].read_text(encoding="utf-8")
+    assert "fonts.googleapis.com" not in html_out
+    assert "./fonts/manrope-latin.woff2" in html_out
+    assert "./fonts/fira-code-latin.woff2" in html_out
+    fonts_dir = written["report_html"].parent / "fonts"
+    assert (fonts_dir / "manrope-latin.woff2").is_file()
+    assert (fonts_dir / "fira-code-latin.woff2").is_file()

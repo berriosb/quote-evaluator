@@ -64,7 +64,7 @@ pip install -e ".[dev]"
 quote-eval run --dry-run
 quote-eval run --quotes data/quotes --config data/request_config.json --out output
 
-# 3. Ejecutar la suite de pruebas (26 tests)
+# 3. Ejecutar la suite de pruebas (29 tests)
 pytest -v
 ```
 
@@ -114,6 +114,8 @@ Incluso en modo `llm`:
 
 ```text
 quote-evaluator/
+├── .github/workflows/
+│   └── ci.yml                      # CI en GitHub Actions (compileall + pytest en Python 3.11 y 3.12)
 ├── data/
 │   ├── CASO_ENUNCIADO.txt          # Transcripción literal del caso ficticio
 │   ├── request_config.json         # Requisito (>= 1.200 kW COP), tasa y política HITL
@@ -126,13 +128,15 @@ quote-evaluator/
 │   ├── rules.py                    # Reglas versionadas (R-DUP/CMP/CUR/PWR-001) y cola por aprobar
 │   ├── drafts.py                   # Borradores aislados por proveedor (sin envío)
 │   ├── reporter.py                 # Generadores JSON, Markdown, HTML interactivo, CSV (UTF-8 BOM) y .eml
+│   ├── fonts/                      # Fuentes WOFF2 autoalojadas (Manrope y Fira Code) para uso offline/Vercel
 │   └── cli.py                      # CLI `quote-eval run` (--dry-run, exit code 2 ante bloqueos)
 ├── tests/
-│   └── test_evaluator.py           # 26 pruebas (caso completo, prosa, bordes, caché y guardas LLM)
+│   └── test_evaluator.py           # 29 pruebas (caso completo, prosa, bordes, fuentes, caché y guardas LLM)
 ├── examples/
 │   └── sample_output/              # Salidas reales generadas sobre el caso ficticio (navegables)
 ├── docs/
-│   ├── index.html                  # Demo web interactiva autocontenida (lista para Vercel / GitHub Pages)
+│   ├── index.html                  # Demo web interactiva autocontenida (Folio Cartográfico, lista para Vercel)
+│   ├── fonts/                      # Fuentes WOFF2 servidas junto a index.html
 │   ├── DECISIONES.md               # Seguridad, manejo de errores, costos y gobernanza
 │   └── reporte_html.png            # Captura real del reporte HTML interactivo
 ├── output/                         # Generado al ejecutar `quote-eval run` (excluido en .gitignore)

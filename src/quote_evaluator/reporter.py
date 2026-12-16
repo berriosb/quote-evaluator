@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import html
 import json
+import shutil
 from datetime import datetime
 from decimal import Decimal
 from email.message import EmailMessage
@@ -12,12 +13,12 @@ from quote_evaluator.fmt import FIELD_LABELS_ES, es_num, usd
 from quote_evaluator.models import DecisionRecord, EvaluationResult, QuoteStatus, RuleOutcome
 
 _STATUS_INFO = {
-    QuoteStatus.ELIGIBLE: ("Elegible", "ok", "closed"),
-    QuoteStatus.OBSERVED_MISSING_DATA: ("Observada · faltan datos", "warn", "warn"),
-    QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: ("En aclaración técnica", "hold", "open"),
-    QuoteStatus.REJECTED_UNDER_SPEC: ("Rechazada · bajo requisito", "err", "err"),
-    QuoteStatus.DUPLICATE: ("Duplicado", "dup", "dup"),
-    QuoteStatus.BLOCKED_ERROR: ("Bloqueada · error de datos", "err", "err"),
+    QuoteStatus.ELIGIBLE: ("Elegible", "ok", "benchmark"),
+    QuoteStatus.OBSERVED_MISSING_DATA: ("Observada · faltan datos", "warn", "partial"),
+    QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: ("En aclaración técnica", "hold", "station"),
+    QuoteStatus.REJECTED_UNDER_SPEC: ("Rechazada · bajo requisito", "err", "cross"),
+    QuoteStatus.DUPLICATE: ("Duplicado", "dup", "parallel"),
+    QuoteStatus.BLOCKED_ERROR: ("Bloqueada · error de datos", "err", "cross"),
 }
 
 _STATUS_PRIORITY = {
@@ -67,46 +68,47 @@ _MONTHS_ES = (
 _FAVICON_DATA_URI = (
     "data:image/svg+xml,"
     "%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E"
-    "%3Crect%20width='32'%20height='32'%20rx='4'%20fill='%23102338'/%3E"
-    "%3Cpath%20d='M5%2016h7m8%200h7m-15%200l7-6'%20stroke='%23F8FAFC'%20stroke-width='2.4'%20stroke-linecap='round'/%3E"
-    "%3Ccircle%20cx='12'%20cy='16'%20r='2.2'%20fill='%2338BDF8'/%3E"
-    "%3Ccircle%20cx='20'%20cy='16'%20r='2.2'%20fill='%2338BDF8'/%3E"
+    "%3Crect%20width='32'%20height='32'%20fill='%23192823'/%3E"
+    "%3Ccircle%20cx='16'%20cy='16'%20r='8.5'%20stroke='%23F4F3EC'%20stroke-width='2'/%3E"
+    "%3Cpath%20d='M16%204v6M16%2022v6M4%2016h6M22%2016h6'%20stroke='%23D97757'%20stroke-width='2'%20stroke-linecap='round'/%3E"
+    "%3Ccircle%20cx='16'%20cy='16'%20r='2.5'%20fill='%23F4F3EC'/%3E"
     "%3C/svg%3E"
 )
 
 
-def _svg_circuit(kind: str) -> str:
-    if kind == "closed":
+def _svg_survey_symbol(kind: str) -> str:
+    """Símbolos topográficos/cartográficos sin caja en trazo uniforme de 1.6px."""
+    if kind == "benchmark":
         return (
-            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-            "<path d='M1 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
-            "<circle cx='8' cy='8' r='3' fill='currentColor'/>"
+            "<svg class='ico' width='15' height='15' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<circle cx='8' cy='8' r='5.5' stroke='currentColor' stroke-width='1.6'/>"
+            "<circle cx='8' cy='8' r='2.3' fill='currentColor'/>"
             "</svg>"
         )
-    if kind == "open":
+    if kind == "station":
         return (
-            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-            "<path d='M1 8H5M11 8H15M5 8L10.5 3.5' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
-            "<circle cx='5' cy='8' r='1.5' fill='currentColor'/>"
-            "<circle cx='11' cy='8' r='1.5' fill='currentColor'/>"
+            "<svg class='ico' width='15' height='15' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<path d='M8 2.3L13.8 12.7H2.2L8 2.3Z' stroke='currentColor' stroke-width='1.6' stroke-linejoin='round'/>"
+            "<circle cx='8' cy='9.2' r='1.3' fill='currentColor'/>"
             "</svg>"
         )
-    if kind == "warn":
+    if kind == "partial":
         return (
-            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-            "<path d='M1 8H5M11 8H15' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
-            "<circle cx='8' cy='8' r='3' stroke='currentColor' stroke-width='1.75'/>"
+            "<svg class='ico' width='15' height='15' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<circle cx='8' cy='8' r='5.5' stroke='currentColor' stroke-width='1.6'/>"
+            "<path d='M8 2.5A5.5 5.5 0 0 1 8 13.5Z' fill='currentColor'/>"
             "</svg>"
         )
-    if kind == "err":
+    if kind == "cross":
         return (
-            "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-            "<path d='M1 8H4.5M11.5 8H15M6 6L10 10M10 6L6 10' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/>"
+            "<svg class='ico' width='15' height='15' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+            "<circle cx='8' cy='8' r='5.5' stroke='currentColor' stroke-width='1.6'/>"
+            "<path d='M5.5 5.5L10.5 10.5M10.5 5.5L5.5 10.5' stroke='currentColor' stroke-width='1.6' stroke-linecap='round'/>"
             "</svg>"
         )
     return (
-        "<svg class='ico' width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-        "<path d='M2 8H14' stroke='currentColor' stroke-width='1.6' stroke-dasharray='2.5 2.5' stroke-linecap='round'/>"
+        "<svg class='ico' width='15' height='15' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+        "<path d='M2.5 6.2H13.5M2.5 9.8H13.5' stroke='currentColor' stroke-width='1.5' stroke-dasharray='2.4 2.2' stroke-linecap='round'/>"
         "</svg>"
     )
 
@@ -114,49 +116,70 @@ def _svg_circuit(kind: str) -> str:
 def _svg_mark(kind: str) -> str:
     if kind == "check":
         return (
-            "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
-            "<path d='M2.5 6.3L4.8 8.6L9.5 3.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/>"
+            "<svg width='13' height='13' viewBox='0 0 14 14' fill='none' aria-hidden='true'>"
+            "<path d='M2.6 7.3L5.4 10.1L11.4 3.9' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/>"
             "</svg>"
         )
     if kind == "alert":
         return (
-            "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
-            "<path d='M6 2.5V6.6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
-            "<circle cx='6' cy='9.2' r='1' fill='currentColor'/>"
+            "<svg width='13' height='13' viewBox='0 0 14 14' fill='none' aria-hidden='true'>"
+            "<path d='M7 2.6V7.6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
+            "<circle cx='7' cy='10.6' r='1.15' fill='currentColor'/>"
             "</svg>"
         )
     if kind == "pause":
         return (
-            "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
-            "<path d='M4.2 3V9M7.8 3V9' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
+            "<svg width='13' height='13' viewBox='0 0 14 14' fill='none' aria-hidden='true'>"
+            "<path d='M4.8 3.2V10.8M9.2 3.2V10.8' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
+            "</svg>"
+        )
+    if kind == "skip":
+        return (
+            "<svg width='13' height='13' viewBox='0 0 14 14' fill='none' aria-hidden='true'>"
+            "<line x1='4.2' y1='7' x2='9.8' y2='7' stroke='#96927E' stroke-width='1.5' stroke-linecap='round'/>"
             "</svg>"
         )
     return (
-        "<svg width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
-        "<path d='M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
+        "<svg width='13' height='13' viewBox='0 0 14 14' fill='none' aria-hidden='true'>"
+        "<path d='M3.6 3.6L10.4 10.4M10.4 3.6L3.6 10.4' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
         "</svg>"
     )
 
 
+_ICO_SORT = (
+    "<svg class='ico sort-ico' width='11' height='11' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
+    "<path class='sort-up' d='M3.2 4.6L6 1.8L8.8 4.6' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/>"
+    "<path class='sort-dn' d='M3.2 7.4L6 10.2L8.8 7.4' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/>"
+    "</svg>"
+)
+
 _ICO_ARROW_R = (
     "<svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-    "<path d='M3.5 8H12.5M9 4.5L12.5 8L9 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
+    "<path d='M3.2 8H12.8M9.2 4.4L12.8 8L9.2 11.6' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/>"
     "</svg>"
 )
+
 _ICO_ARROW_L = (
     "<svg class='ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-    "<path d='M12.5 8H3.5M7 4.5L3.5 8L7 11.5' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
+    "<path d='M12.8 8H3.2M6.8 4.4L3.2 8L6.8 11.6' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/>"
     "</svg>"
 )
+
+_ICO_ARROW_UR = (
+    "<svg class='ico' width='12' height='12' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
+    "<path d='M4.8 11.2L11.2 4.8M6.2 4.8H11.2V9.8' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/>"
+    "</svg>"
+)
+
 _ICO_CHEVRON = (
     "<svg class='ico chev-ico' width='14' height='14' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
     "<path d='M4 6L8 10L12 6' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
     "</svg>"
 )
-_ICO_SORT = (
-    "<svg class='ico sort-ico' width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true'>"
-    "<path class='sort-up' d='M5.5 6.5L8 4L10.5 6.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/>"
-    "<path class='sort-dn' d='M5.5 9.5L8 12L10.5 9.5' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/>"
+
+_ICO_RETICLE = (
+    "<svg class='ico reticle-ico' width='12' height='12' viewBox='0 0 12 12' fill='none' aria-hidden='true'>"
+    "<path d='M2 6H9.5M6.5 3L9.5 6L6.5 9' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>"
     "</svg>"
 )
 
@@ -243,7 +266,7 @@ def _delta_info(dec: DecisionRecord, baseline: DecisionRecord | None) -> tuple[s
     if dec.status == QuoteStatus.DUPLICATE or dec.normalized_price_usd is None or baseline is None or baseline.normalized_price_usd is None:
         return ("—", "muted", 9e15)
     if dec.quote_label == baseline.quote_label:
-        return ("Base", "ok", 0.0)
+        return ("Base #1", "ok", 0.0)
     diff = dec.normalized_price_usd - baseline.normalized_price_usd
     star = "*" if dec.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY else ""
     if diff < 0:
@@ -252,6 +275,63 @@ def _delta_info(dec: DecisionRecord, baseline: DecisionRecord | None) -> tuple[s
     if diff > 0:
         return (f"+{usd(diff)}{star}", "warn" if dec.status == QuoteStatus.OBSERVED_MISSING_DATA else "muted", float(diff))
     return (f"USD 0{star}", "muted", 0.0)
+
+
+def _datum_scale_svg(
+    dec: DecisionRecord,
+    baseline: DecisionRecord | None,
+    domain_min: Decimal | None,
+    domain_max: Decimal | None,
+) -> str:
+    """Regla de escala cartográfica calibrada sobre el datum #1 con achurado SVG para ahorro retenido."""
+    w = 112.0
+    if (
+        dec.status == QuoteStatus.DUPLICATE
+        or dec.normalized_price_usd is None
+        or baseline is None
+        or baseline.normalized_price_usd is None
+        or domain_min is None
+        or domain_max is None
+        or domain_max <= domain_min
+    ):
+        return (
+            "<svg class='datum-ruler' width='112' height='11' viewBox='0 0 112 11' fill='none' aria-hidden='true'>"
+            "<line x1='1' y1='6' x2='111' y2='6' stroke='#B8B4A0' stroke-width='1.2' stroke-dasharray='3 3'/>"
+            "</svg>"
+        )
+
+    span = float(domain_max - domain_min)
+    base_x = max(8.0, min(w - 6.0, ((float(baseline.normalized_price_usd - domain_min)) / span) * (w - 8.0) + 4.0))
+    val_x = max(6.0, min(w - 2.0, ((float(dec.normalized_price_usd - domain_min)) / span) * (w - 8.0) + 4.0))
+
+    if dec.quote_label == baseline.quote_label:
+        fill_svg = f"<rect x='1' y='3.5' width='{val_x - 1:.1f}' height='4' fill='#0D5C48'/>"
+    elif val_x < base_x:
+        # Oferta menor que #1 (p. ej. retenida en aclaración): barra sólida + tramo achurado de ahorro en juego
+        bar_color = "#9E3818" if dec.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY else "#0D5C48"
+        gap_w = max(1.5, base_x - val_x)
+        fill_svg = (
+            f"<rect x='1' y='3.5' width='{val_x - 1:.1f}' height='4' fill='{bar_color}'/>"
+            f"<rect x='{val_x:.1f}' y='2.8' width='{gap_w:.1f}' height='5.4' fill='url(#hatch-hold)' stroke='{bar_color}' stroke-width='0.7'/>"
+        )
+    else:
+        over_w = max(1.5, val_x - base_x)
+        over_color = "#7C4A08" if dec.status == QuoteStatus.OBSERVED_MISSING_DATA else "#525E58"
+        fill_svg = (
+            f"<rect x='1' y='3.5' width='{base_x - 1:.1f}' height='4' fill='#6B756E'/>"
+            f"<rect x='{base_x:.1f}' y='3.0' width='{over_w:.1f}' height='5' fill='{over_color}'/>"
+        )
+
+    return (
+        "<svg class='datum-ruler' width='112' height='11' viewBox='0 0 112 11' fill='none' aria-hidden='true'>"
+        "<line x1='1' y1='5.5' x2='111' y2='5.5' stroke='#CFCBB8' stroke-width='1'/>"
+        "<line x1='1' y1='3' x2='1' y2='8' stroke='#9E9A87' stroke-width='1'/>"
+        "<line x1='56' y1='4' x2='56' y2='7' stroke='#C2BEA9' stroke-width='1'/>"
+        "<line x1='111' y1='3' x2='111' y2='8' stroke='#9E9A87' stroke-width='1'/>"
+        f"{fill_svg}"
+        f"<line x1='{base_x:.1f}' y1='0.8' x2='{base_x:.1f}' y2='10.2' stroke='#16201C' stroke-width='1.5'/>"
+        "</svg>"
+    )
 
 
 def render_markdown_report(result: EvaluationResult) -> str:
@@ -324,7 +404,7 @@ def _build_source_docs_html(
     e = html.escape
     if not source_texts:
         return (
-            "<div class='panel-box empty-box'>"
+            "<div class='empty-folio'>"
             "<p>No se adjuntaron textos fuente locales en esta generación. Ejecuta el pipeline sobre un directorio de cotizaciones para inspeccionar los documentos originales línea por línea.</p>"
             "</div>"
         )
@@ -342,53 +422,54 @@ def _build_source_docs_html(
         if fname not in ordered_files:
             ordered_files.append(fname)
 
-    cards: list[str] = []
+    sheets: list[str] = []
     for fname in ordered_files:
         raw_text = source_texts[fname]
         dec = decision_by_file.get(fname)
         sha_full = dec.document_sha256 if dec else ""
         sha_short = sha_full[:16] if sha_full else "—"
         if dec and dec.duplicate_of:
-            badge_html = f"<span class='st-tag tone-dup'>Copia exacta de {e(dec.duplicate_of)}</span>"
+            status_html = f"<span class='st-mark tone-dup'>{_svg_survey_symbol('parallel')}<span>Copia exacta de {e(dec.duplicate_of)}</span></span>"
         elif dec:
-            st_label, tone, _ = _STATUS_INFO[dec.status]
-            badge_html = f"<span class='st-tag tone-{tone}'>{e(st_label)}</span>"
+            st_label, tone, sym_kind = _STATUS_INFO[dec.status]
+            status_html = f"<span class='st-mark tone-{tone}'>{_svg_survey_symbol(sym_kind)}<span>{e(st_label)}</span></span>"
         else:
-            badge_html = ""
+            status_html = ""
 
         cited = cited_lines_by_file.get(fname, set())
         line_rows: list[str] = []
         for idx, line in enumerate(raw_text.splitlines(), start=1):
             is_cited = idx in cited
             cls = "src-line cited" if is_cited else "src-line"
-            dot = "<span class='ln-dot' aria-hidden='true'></span><span class='sr-only'>Línea citada: </span>" if is_cited else ""
+            dot = "<span class='ln-dot' aria-hidden='true'></span>" if is_cited else ""
+            aria = f" aria-label='Línea citada {idx}'" if is_cited else ""
             line_rows.append(
-                f"<div class='{cls}' id='fullsrc-{e(fname)}-L{idx}' data-file='{e(fname)}' data-line='{idx}'>"
-                f"<span class='ln'>{dot}{idx}</span>"
+                f"<div class='{cls}' id='fullsrc-{e(fname)}-L{idx}' data-file='{e(fname)}' data-line='{idx}'{aria}>"
+                f"<span class='ln'>{dot}{idx:02d}</span>"
                 f"<span class='lc'>{e(line) if line else ' '}</span>"
                 f"</div>"
             )
         copy_sha_btn = (
-            f"<button type='button' class='mini-btn' data-copy-sha='{e(sha_full)}' data-label='Copiar SHA-256' title='Copiar SHA-256 completo'>"
-            f"SHA-256 {e(sha_short)}…</button>"
+            f"<button type='button' class='text-action mono' data-copy-sha='{e(sha_full)}' title='Copiar SHA-256 completo'>"
+            f"<span>SHA-256 {e(sha_short)}…</span></button>"
             if sha_full
             else ""
         )
         inspect_btn = (
-            f"<button type='button' class='link-btn' data-jump-offer='{e(dec.quote_label)}'><span>Ver en inspector</span>{_ICO_ARROW_R}</button>"
+            f"<button type='button' class='text-action' data-jump-offer='{e(dec.quote_label)}'><span>Abrir en inspector</span>{_ICO_ARROW_R}</button>"
             if dec
             else ""
         )
-        cards.append(
-            f"<article class='panel-box src-card' id='doc-{e(fname)}' data-search='{e((fname + ' ' + raw_text).lower())}'>"
+        sheets.append(
+            f"<article class='src-sheet' id='doc-{e(fname)}' data-search='{e((fname + ' ' + raw_text).lower())}'>"
             f"<div class='src-head'>"
-            f"<div class='src-head-main'><h3 class='file-title'>{e(fname)}</h3> {badge_html}</div>"
+            f"<div class='src-head-main'><h3 class='file-title'>{e(fname)}</h3>{status_html}</div>"
             f"<div class='src-head-actions'>{copy_sha_btn}{inspect_btn}</div>"
             f"</div>"
             f"<div class='src-body'>{''.join(line_rows)}</div>"
             f"</article>"
         )
-    return f"<div class='src-grid' id='src-grid'>{''.join(cards)}</div>"
+    return f"<div class='src-grid' id='src-grid'>{''.join(sheets)}</div>"
 
 
 def render_html_report(
@@ -396,7 +477,7 @@ def render_html_report(
     source_texts: dict[str, str] | None = None,
     demo_mode: bool | None = None,
 ) -> str:
-    """Genera un único archivo HTML autocontenido con inspector contextual de evidencia."""
+    """Genera un folio HTML autocontenido sin tarjetas flotantes ni sopa de badges (Folio Cartográfico)."""
     rfq = result.rfq
     e = html.escape
     has_sources = bool(source_texts)
@@ -408,6 +489,28 @@ def render_html_report(
     eligible_bids = [d for d in decisions_sorted if d.status == QuoteStatus.ELIGIBLE]
     ranked_bids = [d for d in decisions_sorted if d.rank is not None]
     baseline = eligible_bids[0] if eligible_bids else (ranked_bids[0] if ranked_bids else None)
+
+    # Dominio de precios para la regla de escala cartográfica (sin hardcodeos)
+    priced_vals = [
+        d.normalized_price_usd
+        for d in decisions_sorted
+        if d.status != QuoteStatus.DUPLICATE and d.normalized_price_usd is not None
+    ]
+    domain_min: Decimal | None = None
+    domain_max: Decimal | None = None
+    if priced_vals:
+        min_p = min(priced_vals)
+        max_p = max(priced_vals)
+        if max_p == min_p:
+            domain_min = min_p * Decimal("0.80")
+            domain_max = max_p * Decimal("1.10")
+        elif (max_p - min_p) / max_p < Decimal("0.38"):
+            pad = (max_p - min_p) * Decimal("0.45")
+            domain_min = max(Decimal("0"), min_p - pad)
+            domain_max = max_p + (pad * Decimal("0.45"))
+        else:
+            domain_min = Decimal("0")
+            domain_max = max_p * Decimal("1.06")
 
     # Ahorro económico potencial en ofertas retenidas u observadas más baratas que la #1
     held_cheaper: DecisionRecord | None = None
@@ -423,24 +526,22 @@ def render_html_report(
             held_cheaper = min(contenders, key=lambda x: x.normalized_price_usd or Decimal("999999999"))
             savings_amount = baseline.normalized_price_usd - (held_cheaper.normalized_price_usd or Decimal("0"))
 
-    # Titular y resumen conciso derivados dinámicamente (sin hardcodear caso ficticio)
     if baseline and baseline.status == QuoteStatus.ELIGIBLE:
-        verdict_title = f"Adjudicable hoy: Oferta {baseline.quote_label} · {usd(baseline.normalized_price_usd)}"
-        verdict_bits = []
+        verdict_title = f"Adjudicable hoy: Oferta {baseline.quote_label} — {usd(baseline.normalized_price_usd)}"
+        verdict_bits = ["Completa"]
         if baseline.delivery_days is not None:
-            verdict_bits.append(f"{baseline.delivery_days} días")
+            verdict_bits.append(f"Entrega {baseline.delivery_days} días")
         if baseline.warranty_months is not None:
             verdict_bits.append(f"Garantía {baseline.warranty_months} meses")
-        verdict_tag = " · ".join(["Completa"] + verdict_bits)
+        verdict_tag = " · ".join(verdict_bits)
         verdict_tone = "ok"
+        verdict_sym = "benchmark"
     elif baseline:
-        verdict_title = f"Mejor referencia parcial: Oferta {baseline.quote_label} · {usd(baseline.normalized_price_usd)}"
-        verdict_tag = _STATUS_INFO[baseline.status][0]
-        verdict_tone = _STATUS_INFO[baseline.status][1]
+        verdict_title = f"Referencia preliminar: Oferta {baseline.quote_label} — {usd(baseline.normalized_price_usd)}"
+        verdict_tag, verdict_tone, verdict_sym = _STATUS_INFO[baseline.status]
     else:
         verdict_title = "Sin oferta adjudicable hoy — requiere aclaraciones"
-        verdict_tag = "Revisión requerida"
-        verdict_tone = "hold"
+        verdict_tag, verdict_tone, verdict_sym = ("Revisión técnica requerida", "hold", "station")
 
     summary_parts: list[str] = []
     if held_cheaper is not None and savings_amount is not None:
@@ -451,9 +552,10 @@ def render_html_report(
                 lead_note = f" y {diff_d} días más rápida"
         pwr_txt = held_cheaper.reported_power_display or "potencia sin régimen"
         summary_parts.append(
-            f"<strong>Oferta {e(held_cheaper.quote_label)}</strong> es "
-            f"<span class='mono tone-hold-text'>{e(usd(savings_amount))}</span> <span class='tone-hold-text strong'>más económica</span>{e(lead_note)}, "
-            f"pero reportó <span class='mono'>{e(pwr_txt)}</span> (sin equivalencia a <span class='mono'>{e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</span>)."
+            f"<strong>Oferta {e(held_cheaper.quote_label)}</strong> cotiza "
+            f"<span class='mono tone-hold strong'>{e(usd(savings_amount))}</span> menos{e(lead_note)}, "
+            f"pero declaró <span class='mono'>{e(pwr_txt)}</span> sin equivalencia verificada a "
+            f"<span class='mono'>{e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</span>."
         )
     observed_others = [
         d for d in decisions_sorted
@@ -463,38 +565,38 @@ def render_html_report(
         miss_names = ", ".join(FIELD_LABELS_ES.get(m.field, m.field) for m in obs.missing) or "datos comerciales"
         summary_parts.append(
             f"<strong>Oferta {e(obs.quote_label)}</strong> cumple potencia "
-            f"(<span class='mono'>{e(usd(obs.normalized_price_usd))}</span>) y solo falta confirmar {e(miss_names)}."
+            f"(<span class='mono'>{e(usd(obs.normalized_price_usd))}</span>) y solo requiere confirmar {e(miss_names)}."
         )
     dups = [d for d in decisions_sorted if d.status == QuoteStatus.DUPLICATE]
     if dups:
         dup_list = ", ".join(f"<span class='mono'>{e(d.quote_label)}</span> (copia de {e(d.duplicate_of or '')})" for d in dups)
-        summary_parts.append(f"Excluida por duplicado <span class='mono'>SHA-256</span>: {dup_list}.")
+        summary_parts.append(f"Descartada por duplicado <span class='mono'>SHA-256</span>: {dup_list}.")
     if not summary_parts:
         summary_parts.append(e(result.recommendation))
     summary_html = " ".join(summary_parts)
 
-    # Métricas de decisión (3 figuras de negocio, cero telemetría de costo IA aquí)
+    # Cifras de marginalia ejecutiva (tabla plana de 3 filas, cero tarjetas KPI)
     if held_cheaper is not None and savings_amount is not None:
-        kpi1_label = "Ahorro en aclaración"
-        kpi1_val = usd(savings_amount)
+        kpi1_label = "Diferencial en aclaración"
+        kpi1_val = f"−{usd(savings_amount)}"
         kpi1_tone = "hold"
-        kpi1_sub = f"Oferta {held_cheaper.quote_label}" + (f" · {held_cheaper.delivery_days} días" if held_cheaper.delivery_days is not None else "")
+        kpi1_sub = f"Oferta {held_cheaper.quote_label}" + (f" · plazo {held_cheaper.delivery_days} días" if held_cheaper.delivery_days is not None else "")
     else:
-        kpi1_label = "Requisito mínimo"
+        kpi1_label = "Umbral normativo"
         kpi1_val = f"≥ {es_num(rfq.required_power_value)} {rfq.required_power_unit} {rfq.required_power_regime}"
         kpi1_tone = "ink"
-        kpi1_sub = "Norma ISO 8528-1 estricta"
+        kpi1_sub = "ISO 8528-1 sin interpolación"
 
     dup_count = sum(1 for d in decisions_sorted if d.status == QuoteStatus.DUPLICATE)
     kpi2_sub = (
-        f"{dup_count} duplicado filtrado por SHA-256"
+        f"{dup_count} copia filtrada por SHA-256"
         if dup_count == 1
-        else f"{dup_count} duplicados filtrados por SHA-256" if dup_count > 1 else "Sin duplicados detectados"
+        else f"{dup_count} copias filtradas por SHA-256" if dup_count > 1 else "Sin copias detectadas"
     )
     pending_count = len(result.pending_approvals)
     draft_count = len(result.drafts)
     kpi3_sub = (
-        f"{draft_count} consulta{'s' if draft_count != 1 else ''} aislada{'s' if draft_count != 1 else ''} · sin SMTP"
+        f"{draft_count} borrador{'es' if draft_count != 1 else ''} aislado{'s' if draft_count != 1 else ''} · sin SMTP"
         if draft_count
         else "Sin consultas pendientes"
     )
@@ -507,7 +609,6 @@ def render_html_report(
     fx_label = ", ".join(fx_parts) if fx_parts else f"Solo {rfq.target_currency}"
     formatted_utc = _format_utc_es(result.generated_at_utc)
 
-    # Contadores por bucket (<=4 filtros)
     bucket_counts = {"ALL": len(decisions_sorted), "ELIGIBLE": 0, "ACTION": 0, "EXCLUDED": 0}
     for d in decisions_sorted:
         b = _STATUS_BUCKET.get(d.status, "EXCLUDED")
@@ -515,15 +616,15 @@ def render_html_report(
 
     default_offer_label = decisions_sorted[0].quote_label if decisions_sorted else ""
 
-    # Construir filas de tabla (desktop) y tarjetas (móvil) + metadata JS
     table_rows: list[str] = []
-    mobile_cards: list[str] = []
+    mobile_bands: list[str] = []
     ui_decisions: list[dict[str, object]] = []
 
     for idx, d in enumerate(decisions_sorted):
-        st_label, tone, circuit_kind = _STATUS_INFO[d.status]
+        st_label, tone, sym_kind = _STATUS_INFO[d.status]
         bucket = _STATUS_BUCKET.get(d.status, "EXCLUDED")
         delta_txt, delta_tone, delta_num = _delta_info(d, baseline)
+        ruler_svg = _datum_scale_svg(d, baseline, domain_min, domain_max)
         price_sub = _price_sub_html(d)
         warranty_txt = _warranty_cell(d)
         is_sel = d.quote_label == default_offer_label
@@ -541,23 +642,18 @@ def render_html_report(
 
         short_st_label = {
             QuoteStatus.ELIGIBLE: "Elegible",
-            QuoteStatus.OBSERVED_MISSING_DATA: "Observada",
-            QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: "En aclaración",
-            QuoteStatus.REJECTED_UNDER_SPEC: "Rechazada",
+            QuoteStatus.OBSERVED_MISSING_DATA: "Falta dato",
+            QuoteStatus.HOLD_TECHNICAL_AMBIGUITY: "Aclarar kW",
+            QuoteStatus.REJECTED_UNDER_SPEC: "Bajo mínimo",
             QuoteStatus.DUPLICATE: "Duplicado",
             QuoteStatus.BLOCKED_ERROR: "Bloqueada",
         }[d.status]
 
-        rule_dots_html: list[str] = []
         rule_items_js: list[dict[str, str]] = []
+        checks_by_id = {chk.rule_id: chk for chk in d.rule_checks}
         for chk in d.rule_checks:
             r_title, r_short = _RULE_TITLES_ES.get(chk.rule_id, (chk.rule_id, chk.rule_id[:1]))
             out_label, out_tone, out_mark = _OUTCOME_META[chk.outcome]
-            rule_dots_html.append(
-                f"<span class='rule-dot tone-{out_tone}' role='img' aria-label='{e(r_title)}: {e(out_label)}' "
-                f"title='{e(chk.rule_id)} · {e(r_title)}: {e(out_label)} — {e(chk.detail)}'>"
-                f"{_svg_mark(out_mark)}</span>"
-            )
             rule_items_js.append({
                 "rule_id": chk.rule_id,
                 "title": r_title,
@@ -567,6 +663,27 @@ def render_html_report(
                 "mark": out_mark,
                 "detail": chk.detail,
             })
+
+        rule_marks_html: list[str] = []
+        for slot_id in ("R-DUP-001", "R-CMP-001", "R-CUR-001", "R-PWR-001"):
+            chk = checks_by_id.get(slot_id)
+            if chk is None and slot_id == "R-CMP-001":
+                chk = checks_by_id.get("R-EXT-001")
+            if chk is not None:
+                r_title, _ = _RULE_TITLES_ES.get(chk.rule_id, (chk.rule_id, chk.rule_id[:1]))
+                out_label, out_tone, out_mark = _OUTCOME_META[chk.outcome]
+                rule_marks_html.append(
+                    f"<span class='rule-mark tone-{out_tone}' role='img' aria-label='{e(r_title)}: {e(out_label)}' "
+                    f"title='{e(chk.rule_id)} · {e(r_title)}: {e(out_label)} — {e(chk.detail)}'>"
+                    f"{_svg_mark(out_mark)}</span>"
+                )
+            else:
+                r_title, _ = _RULE_TITLES_ES[slot_id]
+                rule_marks_html.append(
+                    f"<span class='rule-mark tone-dup' role='img' aria-label='{e(r_title)}: No evaluada' "
+                    f"title='{e(slot_id)} · {e(r_title)}: No evaluada por descarte previo'>"
+                    f"{_svg_mark('skip')}</span>"
+                )
 
         cites_js: list[dict[str, object]] = []
         first_focus_line: int | None = None
@@ -584,75 +701,88 @@ def render_html_report(
                 "raw_excerpt": ref.raw_excerpt,
             })
 
-        rank_html = (
-            f"<span class='rank-plate rank-1'>#{d.rank}</span>"
-            if d.rank == 1
-            else (f"<span class='rank-plate'>#{d.rank}</span>" if d.rank is not None else "<span class='rank-dash'>—</span>")
-        )
+        rank_str = f"#{d.rank}" if d.rank is not None else "—"
         sel_cls = " selected" if is_sel else ""
         dup_cls = " is-dup" if is_dup else ""
-        price_num = float(d.normalized_price_usd) if d.normalized_price_usd is not None else 9e15
-        unit_num = float(d.usd_per_kw_cop) if d.usd_per_kw_cop is not None else 9e15
-        deliv_num = d.delivery_days if d.delivery_days is not None else 999999
-        deliv_txt = f"{d.delivery_days} d" if d.delivery_days is not None else "—"
+        has_price = (not is_dup) and (d.normalized_price_usd is not None)
+        has_deliv = (not is_dup) and (d.delivery_days is not None)
+        price_num = float(d.normalized_price_usd) if has_price and d.normalized_price_usd is not None else 9e15
+        unit_num = float(d.usd_per_kw_cop) if (not is_dup) and d.usd_per_kw_cop is not None else 9e15
+        deliv_num = d.delivery_days if has_deliv and d.delivery_days is not None else 999999
+        deliv_txt = f"{d.delivery_days} días" if d.delivery_days is not None else "—"
         code_meta = f"{d.quote_code} · " if d.quote_code else ""
+
+        warr_short = (
+            f"Gar. {d.warranty_months}\u00a0meses"
+            if d.warranty_months is not None
+            else f"Gar. {_warranty_cell(d).lower()}"
+        )
+
+        price_sub_html = f"<div class='cell-sub'>{price_sub}</div>" if price_sub else ""
+        price_sub_span = f"<span class='cell-sub'>{price_sub}</span>" if price_sub else ""
 
         table_rows.append(
             f"<tr class='cmp-row{sel_cls}{dup_cls}' data-offer='{e(d.quote_label)}' data-bucket='{e(bucket)}' "
-            f"data-status='{e(d.status.value)}' data-sort-priority='{idx}' data-sort-price='{price_num}' "
+            f"data-status='{e(d.status.value)}' data-is-dup='{'1' if is_dup else '0'}' "
+            f"data-has-price='{'1' if has_price else '0'}' data-has-delivery='{'1' if has_deliv else '0'}' "
+            f"data-sort-priority='{idx}' data-sort-price='{price_num}' "
             f"data-sort-delta='{delta_num}' data-sort-unit='{unit_num}' data-sort-delivery='{deliv_num}'>"
             f"<td class='col-offer'>"
             f"<div class='offer-cell'>"
-            f"{rank_html}"
+            f"<span class='rank-num mono'>{rank_str}</span>"
+            f"{_ICO_RETICLE}"
             f"<div class='offer-id'>"
-            f"<button type='button' class='offer-btn' data-select-offer='{e(d.quote_label)}' aria-pressed='{'true' if is_sel else 'false'}'>"
+            f"<button type='button' class='offer-btn' data-select-offer='{e(d.quote_label)}' data-open-drawer='1' aria-pressed='{'true' if is_sel else 'false'}'>"
             f"Oferta {e(d.quote_label)}</button>"
-            f"<div class='cell-sub'>{e(d.supplier_name)} · {e(warranty_txt)}</div>"
+            f"<div class='cell-sub'>{e(d.supplier_name)} · {e(warr_short)}</div>"
             f"</div></div></td>"
-            f"<td class='nowrap'><span class='st-tag tone-{tone}' title='{e(st_label)}'>{_svg_circuit(circuit_kind)}<span>{e(short_st_label)}</span></span></td>"
+            f"<td class='nowrap'><span class='st-mark tone-{tone}' title='{e(st_label)}'>{_svg_survey_symbol(sym_kind)}<span>{e(short_st_label)}</span></span></td>"
             f"<td class='nowrap'><div class='mono strong'>{e(d.reported_power_display or '—')}</div><div class='cell-sub'>{e(pwr_sub)}</div></td>"
             f"<td class='r nowrap'><div class='mono strong'>{e(usd(d.normalized_price_usd))}</div>"
-            f"{f'<div class=\"cell-sub\">{price_sub}</div>' if price_sub else ''}</td>"
-            f"<td class='r nowrap'><div class='mono strong tone-{delta_tone}-text'>{e(delta_txt)}</div>"
-            f"<div class='cell-sub'>Entrega: <span class='mono'>{e(deliv_txt)}</span></div></td>"
-            f"<td class='c nowrap'><div class='rule-strip'>{''.join(rule_dots_html)}</div></td>"
+            f"{price_sub_html}</td>"
+            f"<td class='r nowrap'><div class='scale-cell'>"
+            f"<div class='mono strong tone-{delta_tone}'>{e(delta_txt)}</div>"
+            f"{ruler_svg}"
+            f"<div class='cell-sub'>Plazo: <span class='mono'>{e(deliv_txt)}</span></div>"
+            f"</div></td>"
+            f"<td class='c nowrap'><div class='rule-strip'>{''.join(rule_marks_html)}</div></td>"
             f"</tr>"
         )
 
-        mobile_cards.append(
-            f"<article class='m-card{sel_cls}{dup_cls}' data-offer='{e(d.quote_label)}' data-bucket='{e(bucket)}' data-status='{e(d.status.value)}'>"
-            f"<div class='m-card-top'>"
-            f"<div class='m-card-id'>{rank_html}<div><div class='m-title'>Oferta {e(d.quote_label)} · {e(d.supplier_name)}</div>"
+        mobile_bands.append(
+            f"<article class='m-band{sel_cls}{dup_cls}' data-offer='{e(d.quote_label)}' data-bucket='{e(bucket)}' data-status='{e(d.status.value)}'>"
+            f"<div class='m-band-head'>"
+            f"<div class='m-band-id'><span class='rank-num mono'>{rank_str}</span>"
+            f"<div><div class='m-title'>Oferta {e(d.quote_label)} · {e(d.supplier_name)}</div>"
             f"<div class='cell-sub mono'>{e(code_meta)}{e(d.source_file)}</div></div></div>"
-            f"<span class='st-tag tone-{tone}'>{_svg_circuit(circuit_kind)}<span>{e(st_label)}</span></span>"
+            f"<span class='st-mark tone-{tone}'>{_svg_survey_symbol(sym_kind)}<span>{e(short_st_label)}</span></span>"
             f"</div>"
-            f"<div class='m-metrics'>"
+            f"<div class='m-grid'>"
             f"<div><span class='m-lbl'>Precio USD</span><strong class='mono'>{e(usd(d.normalized_price_usd))}</strong>"
-            f"{f'<span class=\"cell-sub\">{price_sub}</span>' if price_sub else ''}</div>"
-            f"<div><span class='m-lbl'>Delta vs #1</span><strong class='mono tone-{delta_tone}-text'>{e(delta_txt)}</strong></div>"
+            f"{price_sub_span}</div>"
+            f"<div><span class='m-lbl'>Escala vs #1</span><strong class='mono tone-{delta_tone}'>{e(delta_txt)}</strong>{ruler_svg}</div>"
             f"<div><span class='m-lbl'>Potencia</span><strong class='mono'>{e(d.reported_power_display or '—')}</strong><span class='cell-sub'>{e(pwr_sub)}</span></div>"
-            f"<div><span class='m-lbl'>Entrega / Garantía</span><strong class='mono'>{e(deliv_txt)}</strong><span class='cell-sub'>{e(warranty_txt)}</span></div>"
+            f"<div><span class='m-lbl'>Plazo y garantía</span><strong class='mono'>{e(deliv_txt)}</strong><span class='cell-sub'>{e(warranty_txt)}</span></div>"
             f"</div>"
-            f"<div class='m-card-foot'>"
-            f"<div class='rule-strip'>{''.join(rule_dots_html)}</div>"
-            f"<button type='button' class='m-inspect-btn' data-select-offer='{e(d.quote_label)}' data-open-drawer='1'><span>Inspeccionar evidencia</span>{_ICO_ARROW_R}</button>"
+            f"<div class='m-band-foot'>"
+            f"<div class='rule-strip'>{''.join(rule_marks_html)}</div>"
+            f"<button type='button' class='btn m-inspect-btn' data-select-offer='{e(d.quote_label)}' data-open-drawer='1'><span>Auditar evidencia</span>{_ICO_ARROW_R}</button>"
             f"</div></article>"
         )
 
-        # Nota contextual dinámica para el inspector (solo si aplica a esta oferta)
         context_note = ""
         if d.status == QuoteStatus.HOLD_TECHNICAL_AMBIGUITY:
             context_note = (
-                f"Bajo norma ISO 8528-1, el motor no convierte ni asume factor de potencia entre "
-                f"{d.reported_power_display or 'la potencia declarada'} y el requisito "
+                f"Norma ISO 8528-1: no se interpola factor de potencia entre "
+                f"{d.reported_power_display or 'la unidad reportada'} y el umbral "
                 f"{es_num(rfq.required_power_value)} {rfq.required_power_unit} {rfq.required_power_regime}. "
-                f"La oferta permanece retenida hasta recibir confirmación del fabricante."
+                f"Retenida hasta confirmación escrita del proveedor."
             )
         elif d.status == QuoteStatus.DUPLICATE:
             dup_reason = "copia exacta byte a byte (mismo SHA-256)" if d.duplicate_type == "EXACT_DOCUMENT" else "contenido comercial equivalente"
-            context_note = f"Excluida automáticamente del ranking por ser {dup_reason} respecto de Oferta {d.duplicate_of}. Se conserva íntegra en auditoría."
+            context_note = f"Excluida del ranking por ser {dup_reason} de Oferta {d.duplicate_of}. Permanece íntegra en el registro."
         elif d.status == QuoteStatus.OBSERVED_MISSING_DATA:
-            context_note = "Cumple el requisito técnico mínimo, pero queda observada hasta completar los antecedentes comerciales faltantes mediante consulta HITL."
+            context_note = "Cumple potencia mínima, pero requiere confirmar antecedentes faltantes vía consulta HITL antes de adjudicar."
 
         dr = draft_by_label.get(d.quote_label)
         ui_decisions.append({
@@ -665,7 +795,7 @@ def render_html_report(
             "status": d.status.value,
             "status_label": st_label,
             "tone": tone,
-            "circuit": circuit_kind,
+            "symbol": sym_kind,
             "rank": d.rank,
             "rationale": d.rationale,
             "context_note": context_note,
@@ -695,12 +825,12 @@ def render_html_report(
             ),
         })
 
-    # Cola de gobernanza accionable (enlazada al inspector + checklist local)
+    # Cola de gobernanza plana (sin cajas ni badges; tachado directo al aprobar)
     gov_items: list[str] = []
     for act in result.pending_approvals:
         has_dr = act.quote_label in draft_by_label
         target_tab = "draft" if has_dr else "rules"
-        cta_txt = f"Abrir borrador {act.quote_label}" if has_dr else f"Inspeccionar oferta {act.quote_label}"
+        cta_txt = f"Abrir borrador {act.quote_label}" if has_dr else f"Ver respaldo {act.quote_label}"
         gov_items.append(
             f"<div class='gov-row' data-gov-id='{e(act.action_id)}'>"
             f"<label class='gov-check'>"
@@ -708,42 +838,64 @@ def render_html_report(
             f"<span class='gov-code mono'>{e(act.action_id)}</span>"
             f"</label>"
             f"<div class='gov-main'>"
-            f"<div class='gov-role-line'><span class='gov-role'>{e(act.owner_role)}</span></div>"
-            f"<div class='gov-text'>{e(act.summary)}</div>"
+            f"<strong class='gov-owner'>{e(act.owner_role)}:</strong> <span class='gov-text'>{e(act.summary)}</span>"
             f"</div>"
-            f"<button type='button' class='link-btn gov-cta' data-select-offer='{e(act.quote_label)}' data-inspector-tab='{target_tab}' data-open-drawer='1'><span>{e(cta_txt)}</span>{_ICO_ARROW_R}</button>"
+            f"<button type='button' class='text-action gov-cta' data-select-offer='{e(act.quote_label)}' data-inspector-tab='{target_tab}' data-open-drawer='1'><span>{e(cta_txt)}</span>{_ICO_ARROW_R}</button>"
             f"</div>"
         )
     gov_html = "".join(gov_items) or "<p class='muted'>Sin acciones de aprobación pendientes.</p>"
 
-    # Notas dinámicas de criterio técnico (cero hardcodeo del caso ficticio)
     method_notes: list[str] = [
-        f"<strong>Potencia ISO 8528-1:</strong> requisito mínimo <span class='mono'>≥ {e(es_num(rfq.required_power_value))} {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</span>. No se convierten unidades ni regímenes distintos sin ficha del fabricante.",
+        f"<strong>Potencia ISO 8528-1:</strong> umbral mínimo <span class='mono'>≥ {e(es_num(rfq.required_power_value))} {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</span>. No se convierten unidades ni regímenes distintos sin ficha del fabricante.",
         f"<strong>Normalización cambiaria:</strong> <span class='mono'>{e(fx_label)}</span> ({e(rfq.exchange_rate_note or 'tasa configurada en la RFQ')}), calculada con aritmética exacta <span class='mono'>Decimal</span>.",
-        f"<strong>Deduplicación y trazabilidad:</strong> cada documento recibe huella <span class='mono'>SHA-256</span> y cita de archivo y línea antes de calcular el ranking (prioridad: completas → menor precio total → menor plazo; <span class='mono'>USD/kW</span> es informativo).",
+        f"<strong>Deduplicación y trazabilidad:</strong> cada documento recibe huella <span class='mono'>SHA-256</span> y cita de archivo y línea antes de ordenar por prioridad de decisión (completas → menor precio total → menor plazo; <span class='mono'>USD/kW</span> es informativo).",
     ]
 
     warnings_html = ""
     if result.warnings:
         warnings_html = (
-            "<div class='panel-box warn-panel' role='alert'>"
+            "<section class='warn-band' role='alert'>"
             "<h3>Advertencias de ejecución</h3><ul>"
             + "".join(f"<li>{e(w)}</li>" for w in result.warnings)
-            + "</ul></div>"
+            + "</ul></section>"
         )
 
-    # Pre-render del Inspector inicial (para SSR / print / no-JS)
     default_insp = ui_decisions[0] if ui_decisions else None
     if default_insp:
         insp_init_title = f"Oferta {default_insp['quote_label']} · {default_insp['supplier_name']}"
-        insp_init_badge = f"<span class='st-tag tone-{default_insp['tone']}'>{e(str(default_insp['status_label']))}</span>"
+        insp_init_badge = (
+            f"<span class='st-mark tone-{default_insp['tone']}'>"
+            f"{_svg_survey_symbol(str(default_insp['symbol']))}"
+            f"<span>{e(str(default_insp['status_label']))}</span></span>"
+        )
         insp_init_meta = f"{default_insp['source_file']} · SHA-256 {str(default_insp['sha256'])[:16]}…"
     else:
-        insp_init_title = "Inspector de evidencia"
+        insp_init_title = "Folio de evidencia"
         insp_init_badge = ""
-        insp_init_meta = "Selecciona una cotización para auditar."
+        insp_init_meta = "Selecciona una oferta para auditar."
 
-    # Resumen imprimible de auditoría (solo visible en @media print)
+    # Primary CTA in executive band
+    if held_cheaper and held_cheaper.quote_label in draft_by_label:
+        exec_primary_cta = (
+            f"<button type='button' class='btn primary' id='btn-exec-primary' data-select-offer='{e(held_cheaper.quote_label)}' "
+            f"data-inspector-tab='draft' data-open-drawer='1'><span>Revisar aclaración de Oferta {e(held_cheaper.quote_label)}</span>{_ICO_ARROW_R}</button>"
+        )
+        exec_secondary_cta = (
+            f"<button type='button' class='text-action' data-select-offer='{e(baseline.quote_label)}' "
+            f"data-inspector-tab='rules' data-open-drawer='1'><span>Ver respaldo de Oferta {e(baseline.quote_label)}</span>{_ICO_ARROW_R}</button>"
+            if baseline
+            else ""
+        )
+    elif baseline:
+        exec_primary_cta = (
+            f"<button type='button' class='btn primary' id='btn-exec-primary' data-select-offer='{e(baseline.quote_label)}' "
+            f"data-inspector-tab='rules' data-open-drawer='1'><span>Auditar respaldo de Oferta {e(baseline.quote_label)}</span>{_ICO_ARROW_R}</button>"
+        )
+        exec_secondary_cta = ""
+    else:
+        exec_primary_cta = ""
+        exec_secondary_cta = ""
+
     print_audit_blocks: list[str] = []
     for d in decisions_sorted:
         st_label, _, _ = _STATUS_INFO[d.status]
@@ -797,150 +949,179 @@ def render_html_report(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quote Evaluator — {e(rfq.rfq_id)}</title>
-<meta name="description" content="Mesa auditable de evaluación de cotizaciones industriales con trazabilidad por línea, norma ISO 8528-1 y control humano (HITL).">
+<meta name="description" content="Folio auditable de evaluación de cotizaciones industriales con trazabilidad por línea, norma ISO 8528-1 y control humano (HITL).">
 <link rel="icon" type="image/svg+xml" href="{_FAVICON_DATA_URI}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+ @font-face{{
+  font-family:'Manrope';
+  font-style:normal;
+  font-weight:400 800;
+  font-display:swap;
+  src:url('./fonts/manrope-latin-ext.woff2') format('woff2');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+ }}
+ @font-face{{
+  font-family:'Manrope';
+  font-style:normal;
+  font-weight:400 800;
+  font-display:swap;
+  src:url('./fonts/manrope-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+ }}
+ @font-face{{
+  font-family:'Fira Code';
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+  src:url('./fonts/fira-code-latin-ext.woff2') format('woff2');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+ }}
+ @font-face{{
+  font-family:'Fira Code';
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+  src:url('./fonts/fira-code-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+ }}
  :root{{
-  --ground:#EEF2F6;
-  --surface:#FFFFFF;
-  --surface-2:#F8FAFC;
-  --surface-3:#F1F5F9;
-  --header-bg:#102338;
-  --header-fg:#F8FAFC;
-  --header-muted:#B8CBE0;
-  --border:#CBD5E1;
-  --border-soft:#E2E8F0;
-  --ink:#0F172A;
-  --ink-2:#334155;
-  --muted:#4B5B6D;
-  --action:#1B56D6;
-  --action-hover:#1443AD;
-  --action-soft:#EBF2FF;
-  --ok:#0B6B53;
-  --ok-bg:#E6F6F1;
-  --hold:#312E81;
-  --hold-bg:#EEF2FF;
-  --warn:#92400E;
-  --warn-bg:#FEF3C7;
-  --err:#991B1B;
-  --err-bg:#FEE2E2;
-  --dup:#475569;
-  --dup-bg:#F1F5F9;
-  --radius:4px;
-  --shadow:0 1px 2px rgba(15,23,42,.05);
-  --display:'Barlow', system-ui, -apple-system, sans-serif;
-  --sans:'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --masthead-h:72px;
+  --vellum:#F4F3EC;
+  --vellum-bright:#FAF9F4;
+  --marginalia:#EAE8DC;
+  --selection:#E3E0CF;
+  --dup-wash:#ECEAE0;
+  --masthead:#192823;
+  --masthead-fg:#F4F3EC;
+  --masthead-muted:#B8C9C1;
+  --datum-rule:#16201C;
+  --hairline:#C8C5B3;
+  --hairline-soft:#DAD7C7;
+  --ink:#16201C;
+  --ink-2:#303E38;
+  --muted:#495851;
+  --terracotta:#9E3818;
+  --terracotta-hover:#7E2A10;
+  --cite-wash:#F4DFC8;
+  --focus-wash:#EFCBA8;
+  --ok:#0D5C48;
+  --hold:#9E3818;
+  --warn:#7C4A08;
+  --err:#8F1D1D;
+  --dup:#505C56;
+  --sans:'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease-out:cubic-bezier(0.22, 1, 0.36, 1);
  }}
  *{{box-sizing:border-box}}
- html{{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#94A3B8 #EEF2F6}}
- ::selection{{background:#DBEAFE;color:#0F172A}}
+ html{{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#9A9784 var(--vellum)}}
+ ::selection{{background:#E5C8B3;color:var(--ink)}}
  body{{
   margin:0;
   font-family:var(--sans);
   font-size:14px;
   line-height:1.5;
   color:var(--ink);
-  background:var(--ground);
+  background:var(--vellum);
   -webkit-font-smoothing:antialiased;
-  caret-color:var(--action);
+  caret-color:var(--terracotta);
  }}
  .sr-only{{
   position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
   clip:rect(0,0,0,0);white-space:nowrap;border:0;
  }}
  .mono{{font-family:var(--mono);font-variant-numeric:tabular-nums}}
- .strong{{font-weight:600;color:var(--ink)}}
+ .strong{{font-weight:700;color:var(--ink)}}
  .muted{{color:var(--muted)}}
  .nowrap{{white-space:nowrap}}
  .r{{text-align:right}}
  .c{{text-align:center}}
  .ico{{flex-shrink:0;display:inline-block;vertical-align:middle}}
 
- :focus-visible{{outline:2px solid var(--action);outline-offset:2px}}
+ :focus-visible{{outline:2px solid var(--terracotta);outline-offset:2px}}
 
- /* Top Steel-Navy Shell Header */
- .top-bar{{
-  background:var(--header-bg);
-  color:var(--header-fg);
-  border-bottom:1px solid #0B1929;
+ /* Tone Ink Vocabulary (Zero Pill Backgrounds) */
+ .tone-ok{{color:var(--ok)}}
+ .tone-hold{{color:var(--hold)}}
+ .tone-warn{{color:var(--warn)}}
+ .tone-err{{color:var(--err)}}
+ .tone-dup{{color:var(--dup)}}
+ .tone-muted{{color:var(--muted)}}
+ .tone-ink{{color:var(--ink)}}
+
+ /* Committed Deep Slate-Olive Masthead */
+ .masthead{{
+  background:var(--masthead);
+  color:var(--masthead-fg);
+  border-bottom:2px solid #0F1916;
   position:sticky;
   top:0;
   z-index:30;
  }}
- .top-inner{{
-  max-width:1440px;
+ .masthead-inner{{
+  max-width:1480px;
   margin:0 auto;
-  padding:12px 24px;
+  padding:11px 28px;
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:16px;
+  gap:18px;
   flex-wrap:wrap;
  }}
  .brand-wrap{{display:flex;align-items:center;gap:12px;min-width:0}}
- .brand-mark{{color:#7DD3FC;flex-shrink:0}}
+ .brand-mark{{color:#E28A6B;flex-shrink:0}}
  .brand-copy{{min-width:0}}
- .title-line{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
+ .title-line{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
  h1{{
   margin:0;
-  font-family:var(--display);
-  font-size:22px;
-  font-weight:700;
-  letter-spacing:-0.015em;
-  line-height:1.2;
-  color:var(--header-fg);
+  font-size:21px;
+  font-weight:800;
+  letter-spacing:-0.024em;
+  line-height:1.18;
+  color:var(--masthead-fg);
   text-wrap:balance;
  }}
- h2{{text-wrap:balance}}
- .rfq-code{{
+ h2,h3{{text-wrap:balance}}
+ .rfq-id{{
   font-family:var(--mono);
   font-size:12px;
   font-weight:500;
-  padding:2px 8px;
-  border-radius:var(--radius);
-  background:rgba(148,163,184,.18);
-  color:#E2E8F0;
+  color:var(--masthead-muted);
   white-space:nowrap;
  }}
  .meta-line{{
-  margin-top:3px;
-  font-size:12.5px;
-  color:var(--header-muted);
+  margin-top:2px;
+  font-size:12px;
+  color:var(--masthead-muted);
   display:flex;
   flex-wrap:wrap;
-  gap:6px 12px;
+  gap:4px 14px;
  }}
- .top-right{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
+ .meta-line strong{{color:var(--masthead-fg);font-weight:600}}
+ .top-controls{{display:flex;align-items:center;gap:16px;flex-wrap:wrap}}
 
- /* View Switcher (3 WAI-ARIA tabs inside top bar) */
+ /* Flat Underline View Switcher inside Masthead */
  .view-tabs{{
   display:inline-flex;
-  background:rgba(15,23,42,.38);
-  padding:3px;
-  border-radius:var(--radius);
-  border:1px solid rgba(148,163,184,.25);
-  gap:2px;
+  align-items:center;
+  gap:4px;
  }}
  .view-tab{{
   appearance:none;
   border:none;
+  border-bottom:2px solid transparent;
   background:transparent;
-  color:var(--header-muted);
+  color:var(--masthead-muted);
   font-family:var(--sans);
   font-size:12.5px;
   font-weight:600;
-  padding:6px 11px;
-  border-radius:3px;
+  padding:7px 10px;
   cursor:pointer;
   white-space:nowrap;
-  transition:background .14s ease,color .14s ease;
+  transition:color .15s var(--ease-out),border-color .15s var(--ease-out);
  }}
- .view-tab:hover{{color:#FFFFFF;background:rgba(255,255,255,.08)}}
- .view-tab[aria-selected="true"]{{background:var(--action);color:#FFFFFF}}
+ .view-tab:hover{{color:#FFFFFF}}
+ .view-tab[aria-selected="true"]{{color:#FFFFFF;border-bottom-color:#E28A6B}}
 
  .hdr-actions{{display:flex;align-items:center;gap:8px}}
  .hdr-btn{{
@@ -948,124 +1129,194 @@ def render_html_report(
   display:inline-flex;
   align-items:center;
   gap:6px;
-  padding:7px 11px;
-  border-radius:var(--radius);
-  border:1px solid rgba(184,203,224,.35);
-  background:rgba(255,255,255,.06);
-  color:#F8FAFC;
+  padding:7px 12px;
+  border-radius:2px;
+  border:1px solid rgba(184,201,193,.38);
+  background:transparent;
+  color:var(--masthead-fg);
   font-family:var(--sans);
   font-size:12.5px;
   font-weight:600;
   cursor:pointer;
   white-space:nowrap;
-  transition:background .14s ease,border-color .14s ease;
+  transition:background .15s var(--ease-out),border-color .15s var(--ease-out);
  }}
- .hdr-btn:hover{{background:rgba(255,255,255,.14);border-color:#CBD5E1}}
+ .hdr-btn:hover{{background:rgba(244,243,236,.1);border-color:var(--masthead-fg)}}
 
- /* Main Shell */
- main{{max-width:1440px;margin:0 auto;padding:18px 24px 48px}}
+ /* Continuous Folio Sheet Frame (Zero Floating Cards) */
+ .folio-sheet{{
+  max-width:1480px;
+  margin:0 auto;
+  border-left:1px solid var(--hairline);
+  border-right:1px solid var(--hairline);
+  background:var(--vellum);
+ }}
  .view-panel{{display:none}}
  .view-panel.active{{display:block}}
 
- /* Asymmetric Executive Decision Strip (60/40) */
- .decision-strip{{
+ /* Executive Decision Band (62/38 Two-Zone Sheet Header) */
+ .exec-band{{
   display:grid;
-  grid-template-columns:minmax(0,7fr) minmax(0,5fr);
-  gap:14px;
-  margin-bottom:18px;
-  align-items:stretch;
+  grid-template-columns:minmax(0,1.58fr) minmax(380px,1fr);
+  border-bottom:1.5px solid var(--datum-rule);
  }}
- .panel-box{{
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  box-shadow:var(--shadow);
- }}
- .verdict-box{{padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}}
- .verdict-head{{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}}
- .verdict-head h2{{
-  margin:0;
-  font-family:var(--display);
-  font-size:19px;
-  font-weight:700;
-  letter-spacing:-0.015em;
-  color:var(--ink);
- }}
- .verdict-copy{{margin:0;font-size:13.5px;line-height:1.58;color:var(--ink-2);max-width:66ch}}
- .verdict-actions{{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:4px}}
-
- .kpi-strip{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
- .kpi-tile{{
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  box-shadow:var(--shadow);
-  padding:14px 15px;
+ .verdict-zone{{
+  padding:22px 28px;
   display:flex;
   flex-direction:column;
   justify-content:space-between;
-  gap:4px;
+  gap:12px;
  }}
- .kpi-lbl{{font-size:12px;font-weight:600;color:var(--muted)}}
- .kpi-val{{font-family:var(--sans);font-size:18px;font-weight:700;color:var(--ink);line-height:1.25}}
- .kpi-val .kpi-denom{{font-family:var(--sans);font-size:13px;font-weight:500;color:var(--muted)}}
- .kpi-val .kpi-unit{{font-family:var(--sans);font-size:15px;font-weight:600}}
- .kpi-sub{{font-size:12px;color:var(--muted)}}
+ .verdict-head{{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+ }}
+ .verdict-head h2{{
+  margin:0;
+  font-size:26px;
+  font-weight:800;
+  letter-spacing:-0.03em;
+  line-height:1.14;
+  color:var(--ink);
+ }}
+ .verdict-summary{{
+  margin:0;
+  font-size:14px;
+  line-height:1.6;
+  color:var(--ink-2);
+  max-width:68ch;
+ }}
+ .verdict-actions{{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  flex-wrap:wrap;
+  padding-top:2px;
+ }}
 
- /* Split-Pane Workbench */
- .workbench{{
-  display:grid;
-  grid-template-columns:minmax(0,1.72fr) minmax(380px,1fr);
+ /* Marginalia Figures Ledger (3 Horizontal Rows, Zero Stat Boxes) */
+ .marginalia-stats{{
+  background:var(--marginalia);
+  border-left:1.5px solid var(--datum-rule);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+ }}
+ .stat-row{{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
   gap:16px;
-  align-items:start;
+  padding:13px 24px;
+  border-bottom:1px solid var(--hairline);
  }}
- .left-col{{min-width:0;display:flex;flex-direction:column;gap:16px}}
+ .stat-row:last-child{{border-bottom:none}}
+ .stat-meta{{display:flex;flex-direction:column;gap:1px;min-width:0}}
+ .stat-lbl{{font-size:13px;font-weight:700;color:var(--ink)}}
+ .stat-sub{{font-size:12px;color:var(--muted)}}
+ .stat-fig{{
+  font-family:var(--mono);
+  font-size:18px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  text-align:right;
+ }}
+ .stat-fig .stat-unit{{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--muted)}}
 
- /* Toolbar & Filters */
- .table-bar{{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}}
- .section-title{{margin:0;font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--ink)}}
- .filter-group{{display:flex;flex-wrap:wrap;gap:6px}}
+ /* Unified Two-Sheet Split Workspace (Zero Gap, Central 1.5px Datum Spine) */
+ .split-folio{{
+  display:grid;
+  grid-template-columns:minmax(0,1.58fr) minmax(380px,1fr);
+  align-items:stretch;
+ }}
+ .ledger-sheet{{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+ }}
+
+ /* Ledger Toolbar & Underline Filter Tabs (Zero Pill Chips) */
+ .ledger-bar{{
+  padding:14px 28px 0;
+  border-bottom:1px solid var(--datum-rule);
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+ }}
+ .section-title{{
+  margin:0 0 11px;
+  font-size:16px;
+  font-weight:800;
+  letter-spacing:-0.015em;
+  color:var(--ink);
+ }}
+ .filter-tabs{{
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px;
+ }}
  .flt-btn{{
   appearance:none;
-  border:1px solid var(--border);
-  background:var(--surface);
-  color:var(--ink-2);
-  padding:6px 11px;
-  border-radius:var(--radius);
+  border:none;
+  border-bottom:2.5px solid transparent;
+  background:none;
+  color:var(--muted);
+  padding:6px 2px 10px;
+  margin-bottom:-1px;
   font-family:var(--sans);
-  font-size:12.5px;
+  font-size:13px;
   font-weight:600;
   cursor:pointer;
-  transition:background .12s ease,border-color .12s ease,color .12s ease;
+  white-space:nowrap;
+  transition:color .15s var(--ease-out),border-color .15s var(--ease-out);
  }}
- .flt-btn:hover{{border-color:var(--action);color:var(--action)}}
- .flt-btn[aria-pressed="true"]{{background:var(--action);border-color:var(--action);color:#FFFFFF}}
+ .flt-btn:hover{{color:var(--ink)}}
+ .flt-btn[aria-pressed="true"]{{
+  color:var(--ink);
+  font-weight:800;
+  border-bottom-color:var(--terracotta);
+ }}
 
- /* Comparison Table */
- .table-shell{{overflow-x:auto}}
+ /* Full-Bleed Survey Comparison Table */
+ .table-wrap{{overflow-x:auto}}
  table.cmp-table{{width:100%;border-collapse:collapse;font-size:13px}}
  table.cmp-table caption{{
   text-align:left;
   font-size:12px;
   color:var(--muted);
-  padding:10px 14px;
-  background:var(--surface-2);
-  border-bottom:1px solid var(--border-soft);
-  white-space:normal;
+  padding:8px 28px;
+  background:var(--vellum-bright);
+  border-bottom:1px solid var(--hairline-soft);
  }}
  table.cmp-table thead th{{
-  background:var(--surface-2);
-  border-bottom:1px solid var(--border);
-  padding:9px 8px;
+  padding:10px 12px;
+  border-bottom:1px solid var(--datum-rule);
   font-size:12px;
-  font-weight:600;
-  color:var(--muted);
+  font-weight:700;
+  color:var(--ink-2);
   text-align:left;
   white-space:nowrap;
+  background:var(--vellum);
  }}
+ table.cmp-table thead th:first-child{{padding-left:28px}}
+ table.cmp-table thead th:last-child{{padding-right:20px}}
  table.cmp-table thead th.r{{text-align:right}}
  table.cmp-table thead th.c{{text-align:center}}
- .th-key{{display:block;font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.06em;margin-top:1px}}
+ .th-sub{{
+  display:block;
+  font-family:var(--mono);
+  font-size:11px;
+  font-weight:500;
+  color:var(--muted);
+  letter-spacing:.08em;
+  margin-top:1px;
+ }}
  .sort-btn{{
   appearance:none;
   background:none;
@@ -1078,151 +1329,214 @@ def render_html_report(
   align-items:center;
   gap:4px;
  }}
- .sort-btn:hover{{color:var(--action)}}
+ .sort-btn:hover{{color:var(--terracotta)}}
  .sort-btn[data-active="true"]{{color:var(--ink)}}
- .sort-ico path{{opacity:.38;transition:opacity .12s ease}}
+ .sort-ico path{{opacity:.35;transition:opacity .14s var(--ease-out)}}
  th[aria-sort="ascending"] .sort-ico .sort-up,
- th[aria-sort="descending"] .sort-ico .sort-dn{{opacity:1;color:var(--action)}}
+ th[aria-sort="descending"] .sort-ico .sort-dn{{opacity:1;color:var(--terracotta)}}
+
  table.cmp-table tbody td{{
-  padding:10px 8px;
-  border-bottom:1px solid var(--border-soft);
+  padding:13px 12px;
+  border-bottom:1px solid var(--hairline);
   vertical-align:top;
  }}
- table.cmp-table tbody tr:last-child td{{border-bottom:none}}
- .cmp-row{{cursor:pointer;transition:background .12s ease}}
- .cmp-row:hover{{background:var(--surface-2)}}
- .cmp-row.selected{{background:var(--action-soft)}}
- .cmp-row.selected td{{box-shadow:inset 0 1px 0 #93C5FD,inset 0 -1px 0 #93C5FD}}
- .cmp-row.selected .rank-plate{{background:var(--action);color:#FFFFFF}}
- .cmp-row.selected .offer-btn{{color:var(--action)}}
- .cmp-row.is-dup{{background:#F4F6F9;filter:grayscale(1)}}
- .cmp-row.is-dup .offer-btn,.cmp-row.is-dup .strong{{color:#334155}}
- .cmp-row.is-dup.selected{{background:var(--action-soft);filter:none}}
-
- .col-offer{{padding-left:10px !important}}
- .offer-cell{{display:flex;align-items:flex-start;gap:8px}}
- .rank-plate{{
-  display:inline-flex;align-items:center;justify-content:center;
-  min-width:26px;height:22px;padding:0 5px;border-radius:3px;
-  font-family:var(--mono);font-size:12px;font-weight:700;
-  background:var(--surface-3);color:var(--ink);flex-shrink:0;
-  transition:background .12s ease,color .12s ease;
+ table.cmp-table tbody td:first-child{{padding-left:28px}}
+ table.cmp-table tbody td:last-child{{padding-right:20px}}
+ .cmp-row{{
+  cursor:pointer;
+  transition:background .15s var(--ease-out);
  }}
- .rank-plate.rank-1{{background:var(--ink);color:#FFFFFF}}
- .rank-dash{{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;color:var(--muted);font-family:var(--mono)}}
+ .cmp-row:hover{{background:var(--vellum-bright)}}
+ .cmp-row.selected{{
+  background:var(--selection);
+ }}
+ .cmp-row.selected td{{
+  border-bottom-color:#A8A48E;
+ }}
+ .cmp-row.is-dup{{
+  background:var(--dup-wash);
+  color:var(--dup);
+ }}
+ .cmp-row.is-dup .strong,.cmp-row.is-dup .offer-btn{{color:var(--dup)}}
+ .cmp-row.is-dup.selected{{background:var(--selection);color:var(--ink)}}
+ .cmp-row.is-dup.selected .offer-btn{{color:var(--terracotta)}}
+
+ .offer-cell{{display:flex;align-items:flex-start;gap:8px}}
+ .rank-num{{
+  min-width:24px;
+  font-size:12.5px;
+  font-weight:700;
+  color:var(--muted);
+  padding-top:1px;
+ }}
+ .cmp-row.selected .rank-num{{color:var(--ink)}}
+ .reticle-ico{{
+  color:var(--terracotta);
+  opacity:0;
+  transform:translateX(-4px);
+  margin-top:3px;
+  transition:opacity .18s var(--ease-out),transform .18s var(--ease-out);
+ }}
+ .cmp-row.selected .reticle-ico{{opacity:1;transform:translateX(0)}}
  .offer-id{{min-width:0}}
  .offer-btn{{
   appearance:none;background:none;border:none;padding:0;margin:0;
-  text-align:left;font-family:var(--sans);font-size:13px;font-weight:700;
-  color:var(--ink);cursor:pointer;line-height:1.3;white-space:nowrap;
+  text-align:left;font-family:var(--sans);font-size:13.5px;font-weight:800;
+  color:var(--ink);cursor:pointer;line-height:1.28;white-space:nowrap;
  }}
- .offer-btn:hover{{color:var(--action);text-decoration:underline;text-underline-offset:3px}}
+ .offer-btn:hover{{color:var(--terracotta);text-decoration:underline;text-underline-offset:3px}}
+ .cmp-row.selected .offer-btn{{color:var(--terracotta)}}
  .cell-sub{{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}}
 
- /* Status & Tone Tokens */
- .st-tag{{
-  display:inline-flex;align-items:center;gap:6px;
-  padding:4px 9px;border-radius:var(--radius);
-  font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;
+ /* Unboxed Survey Status Marker */
+ .st-mark{{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:12.5px;
+  font-weight:700;
+  line-height:1.3;
+  white-space:nowrap;
  }}
- .tone-ok{{color:var(--ok);background:var(--ok-bg)}}
- .tone-hold{{color:var(--hold);background:var(--hold-bg)}}
- .tone-warn{{color:var(--warn);background:var(--warn-bg)}}
- .tone-err{{color:var(--err);background:var(--err-bg)}}
- .tone-dup{{color:var(--dup);background:var(--dup-bg)}}
- .tone-ok-text{{color:var(--ok)}}
- .tone-hold-text{{color:var(--hold)}}
- .tone-warn-text{{color:var(--warn)}}
- .tone-err-text{{color:var(--err)}}
- .tone-muted-text{{color:var(--muted)}}
- .tone-ink-text{{color:var(--ink)}}
 
- /* Compact 4-Cell Rule Strip */
- .rule-strip{{display:inline-flex;align-items:center;gap:3px}}
- .rule-dot{{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:21px;height:21px;padding:3px;border-radius:3px;
+ /* Calibrated Survey Scale Cell (Signature Move) */
+ .scale-cell{{
+  display:inline-flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:3px;
+  min-width:116px;
  }}
- .empty-row td{{padding:22px 16px;text-align:center;color:var(--muted)}}
+ .datum-ruler{{display:block}}
 
- /* Mobile Quote Cards (hidden on desktop) */
- .mobile-cards{{display:none;flex-direction:column;gap:10px}}
- .m-card{{
-  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
-  padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);
+ /* Unboxed 4-Mark Positional Verification Strip (D·C·M·P) */
+ .rule-strip{{
+  display:inline-grid;
+  grid-template-columns:repeat(4,16px);
+  gap:6px;
+  align-items:center;
  }}
- .m-card.selected{{border-color:var(--action);background:var(--action-soft)}}
- .m-card.is-dup{{background:#F4F6F9;filter:grayscale(1)}}
- .m-card.is-dup.selected{{background:var(--action-soft);filter:none}}
- .m-card-top{{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}}
- .m-card-id{{display:flex;align-items:flex-start;gap:8px}}
- .m-title{{font-weight:700;font-size:14px;color:var(--ink)}}
- .m-metrics{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:10px;border-top:1px solid var(--border-soft)}}
- .m-metrics>div{{display:flex;flex-direction:column;gap:2px}}
- .m-lbl{{font-size:12px;color:var(--muted)}}
- .m-card-foot{{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border-soft)}}
- .m-inspect-btn{{
-  appearance:none;border:none;background:var(--action);color:#FFFFFF;
-  font-family:var(--sans);font-size:13px;font-weight:600;
-  padding:10px 14px;border-radius:var(--radius);cursor:pointer;min-height:44px;
-  display:inline-flex;align-items:center;gap:6px;
+ .rule-mark{{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:16px;
+  height:16px;
  }}
- .m-inspect-btn:hover{{background:var(--action-hover)}}
+ .empty-row td{{padding:24px 28px;text-align:center;color:var(--muted)}}
 
- /* Governance Queue */
- .gov-box{{padding:16px 18px}}
- .gov-head{{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}}
- .gov-head h2{{margin:0;font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--ink)}}
+ /* Mobile Offer Folio Bands (Zero Floating Cards) */
+ .mobile-bands{{display:none;flex-direction:column}}
+ .mobile-legend{{
+  padding:8px 16px;
+  font-size:12px;
+  color:var(--muted);
+  background:var(--vellum-bright);
+  border-bottom:1px solid var(--hairline-soft);
+ }}
+ .m-band{{
+  padding:16px 18px;
+  border-bottom:1.5px solid var(--datum-rule);
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  background:var(--vellum);
+ }}
+ .m-band.selected{{background:var(--selection)}}
+ .m-band.is-dup{{background:var(--dup-wash)}}
+ .m-band.is-dup .btn{{border-color:var(--hairline);color:var(--dup)}}
+ .m-band-head{{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}}
+ .m-band-id{{display:flex;align-items:flex-start;gap:8px}}
+ .m-title{{font-weight:800;font-size:14.5px;color:var(--ink)}}
+ .m-grid{{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  padding-top:10px;
+  border-top:1px solid var(--hairline);
+ }}
+ .m-grid>div{{display:flex;flex-direction:column;gap:2px}}
+ .m-lbl{{font-size:12px;color:var(--muted);font-weight:600}}
+ .m-band-foot{{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding-top:10px;
+  border-top:1px solid var(--hairline);
+ }}
+
+ /* Flat Governance Queue Band (Inside Left Sheet) */
+ .gov-band{{
+  padding:20px 28px;
+  border-top:1.5px solid var(--datum-rule);
+ }}
+ .gov-head{{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-bottom:8px;
+ }}
+ .gov-head h2{{margin:0;font-size:16px;font-weight:800;letter-spacing:-0.015em;color:var(--ink)}}
  .gov-meta{{font-size:12px;color:var(--muted)}}
  .gov-row{{
-  display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:12px;
-  padding:12px 0;border-top:1px solid var(--border-soft);
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:baseline;
+  gap:14px;
+  padding:11px 0;
+  border-top:1px solid var(--hairline);
  }}
- .gov-row.is-done .gov-text{{text-decoration:line-through;color:var(--muted)}}
- .gov-check{{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;padding-top:2px}}
- .gov-cb{{width:16px;height:16px;accent-color:var(--action);cursor:pointer}}
+ .gov-row.is-done .gov-main{{text-decoration:line-through;color:var(--muted)}}
+ .gov-check{{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}}
+ .gov-cb{{width:16px;height:16px;accent-color:var(--terracotta);cursor:pointer}}
  .gov-code{{font-size:12px;font-weight:600;color:var(--ink)}}
- .gov-main{{min-width:0;font-size:13px;color:var(--ink-2);line-height:1.48}}
- .gov-role-line{{margin-bottom:4px}}
- .gov-role{{
-  display:inline-block;font-size:12px;font-weight:600;
-  color:var(--ink);background:var(--surface-3);padding:2px 7px;border-radius:3px;
- }}
- .link-btn{{
-  appearance:none;background:none;border:none;padding:4px 2px;
-  font-family:var(--sans);font-size:12.5px;font-weight:600;
-  color:var(--action);cursor:pointer;white-space:nowrap;
-  display:inline-flex;align-items:center;gap:5px;
-  text-decoration:underline;text-underline-offset:3px;
- }}
- .link-btn:hover{{color:var(--action-hover)}}
+ .gov-main{{min-width:0;font-size:13px;color:var(--ink-2);line-height:1.52;max-width:68ch}}
+ .gov-owner{{color:var(--ink);font-weight:700}}
 
- /* Collapsible Method Criteria Bar */
- .method-note{{padding:12px 16px}}
- .method-note summary{{
-  cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-2);
-  display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;
+ /* Collapsible Normative Notes Band */
+ .method-band{{
+  padding:13px 28px;
+  border-top:1px solid var(--hairline);
+  background:var(--vellum-bright);
  }}
- .method-note summary::-webkit-details-marker{{display:none}}
- .chev-ico{{color:var(--muted);transition:transform .16s ease}}
- .method-note[open] .chev-ico{{transform:rotate(180deg)}}
- .method-list{{margin:10px 0 0;padding-left:18px;display:grid;gap:6px;font-size:13px;color:var(--ink-2);max-width:66ch}}
+ .method-band summary{{
+  cursor:pointer;
+  font-size:13px;
+  font-weight:700;
+  color:var(--ink-2);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  list-style:none;
+ }}
+ .method-band summary::-webkit-details-marker{{display:none}}
+ .chev-ico{{color:var(--muted);transition:transform .18s var(--ease-out)}}
+ .method-band[open] .chev-ico{{transform:rotate(180deg)}}
+ .method-list{{margin:10px 0 2px;padding-left:18px;display:grid;gap:6px;font-size:13px;color:var(--ink-2);max-width:68ch}}
 
- /* Contextual Split-Pane Evidence Inspector (Right Column) */
- .inspector{{
-  position:sticky;
-  top:76px;
+ /* Right Flush Marginalia Evidence Inspector Folio */
+ .inspector-folio{{
+  background:var(--marginalia);
+  border-left:1.5px solid var(--datum-rule);
   display:flex;
   flex-direction:column;
-  overflow:hidden;
+ }}
+ .insp-sticky{{
+  position:sticky;
+  top:var(--masthead-h,72px);
+  display:flex;
+  flex-direction:column;
  }}
  .insp-head{{
-  background:var(--surface-2);
-  border-bottom:1px solid var(--border);
-  padding:14px 16px;
+  padding:18px 24px 14px;
+  border-bottom:1px solid var(--hairline);
   display:flex;
   flex-direction:column;
-  gap:8px;
+  gap:6px;
  }}
  .insp-back{{
   display:none;
@@ -1232,362 +1546,555 @@ def render_html_report(
   padding:4px 0;
   font-family:var(--sans);
   font-size:13px;
-  font-weight:600;
-  color:var(--action);
+  font-weight:700;
+  color:var(--terracotta);
   cursor:pointer;
   align-self:flex-start;
  }}
- .insp-title-row{{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}}
- .insp-title-row h2{{margin:0;font-family:var(--display);font-size:16px;font-weight:700;color:var(--ink)}}
+ .insp-title-row{{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}}
+ .insp-title-row h2{{margin:0;font-size:17px;font-weight:800;letter-spacing:-0.018em;color:var(--ink)}}
  .insp-meta-row{{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}}
  .insp-tabs{{
   display:flex;
-  gap:4px;
-  padding:0 14px;
-  background:var(--surface);
-  border-bottom:1px solid var(--border);
+  gap:16px;
+  padding:0 24px;
+  border-bottom:1px solid var(--datum-rule);
  }}
  .insp-tab{{
   appearance:none;
   background:none;
   border:none;
-  border-bottom:2px solid transparent;
-  padding:11px 10px;
+  border-bottom:2.5px solid transparent;
+  padding:11px 2px;
+  margin-bottom:-1px;
   font-family:var(--sans);
   font-size:13px;
   font-weight:600;
   color:var(--muted);
   cursor:pointer;
   white-space:nowrap;
-  transition:color .12s ease,border-color .12s ease;
+  transition:color .15s var(--ease-out),border-color .15s var(--ease-out);
  }}
  .insp-tab:hover{{color:var(--ink)}}
- .insp-tab[aria-selected="true"]{{color:var(--action);border-bottom-color:var(--action)}}
- .insp-body{{padding:16px;display:flex;flex-direction:column;gap:14px}}
- .insp-subpanel{{display:none;flex-direction:column;gap:14px}}
- .insp-subpanel.active{{display:flex}}
+ .insp-tab[aria-selected="true"]{{
+  color:var(--ink);
+  font-weight:800;
+  border-bottom-color:var(--terracotta);
+ }}
+ .insp-body{{padding:18px 24px 24px;display:flex;flex-direction:column;gap:16px}}
+ .insp-subpanel{{display:none;flex-direction:column;gap:16px}}
+ .insp-subpanel.active{{display:flex;animation:folioReveal .18s var(--ease-out)}}
+ @keyframes folioReveal{{
+  from{{opacity:.55;transform:translateY(3px)}}
+  to{{opacity:1;transform:translateY(0)}}
+ }}
+
  .insp-section-hd{{
-  margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;
-  letter-spacing:.04em;color:var(--muted);
+  margin:6px 0 8px;
+  font-size:13.5px;
+  font-weight:800;
+  letter-spacing:-0.01em;
+  color:var(--ink);
  }}
- .rationale-box{{
-  margin:0;font-size:13.5px;line-height:1.55;color:var(--ink);max-width:64ch;
+ .rationale-copy{{
+  margin:0;
+  font-size:13.5px;
+  line-height:1.58;
+  color:var(--ink);
+  max-width:64ch;
  }}
- .context-callout{{
-  padding:11px 13px;border-radius:var(--radius);font-size:12.5px;line-height:1.5;
-  background:var(--surface-2);border:1px solid var(--border-soft);color:var(--ink-2);max-width:64ch;
+ .norm-note{{
+  padding:10px 13px;
+  background:var(--vellum-bright);
+  border:1px solid var(--hairline);
+  font-size:12.5px;
+  line-height:1.52;
+  color:var(--ink-2);
+  max-width:64ch;
  }}
- .rule-list{{margin:0;padding:0;list-style:none;border-top:1px solid var(--border-soft)}}
+
+ /* Flat Rule Verification Rows (Zero Sub-Cards, Zero Pills) */
+ .rule-list{{margin:0;padding:0;list-style:none;border-top:1px solid var(--hairline)}}
  .rule-item{{
-  display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;
-  padding:10px 0;border-bottom:1px solid var(--border-soft);
+  display:grid;
+  grid-template-columns:18px 1fr;
+  gap:10px;
+  align-items:start;
+  padding:9px 0;
+  border-bottom:1px solid var(--hairline);
  }}
- .rule-item-head{{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}}
- .rule-code{{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink)}}
- .rule-detail{{margin-top:3px;font-size:12.5px;line-height:1.5;color:var(--ink-2);max-width:60ch}}
+ .rule-item-head{{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  font-size:12.5px;
+ }}
+ .rule-name{{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}}
+ .rule-code{{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--muted)}}
+ .rule-verdict{{font-size:12px;font-weight:700;white-space:nowrap}}
+ .rule-detail{{margin-top:2px;font-size:12.5px;line-height:1.48;color:var(--ink-2);max-width:60ch}}
 
- .cite-list{{margin:0;padding:0;list-style:none;display:grid;gap:8px}}
- .cite-item{{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px}}
- .cite-field{{font-weight:600;color:var(--ink)}}
+ /* Specification Citation Index (Underlined Coordinates, Zero Pill Chips) */
+ .cite-list{{margin:0;padding:0;list-style:none;border-top:1px solid var(--hairline)}}
+ .cite-item{{
+  padding:8px 0;
+  border-bottom:1px solid var(--hairline);
+  display:grid;
+  grid-template-columns:118px 1fr;
+  gap:8px;
+  align-items:baseline;
+  font-size:12.5px;
+ }}
+ .cite-field{{font-weight:700;color:var(--ink)}}
+ .cite-val{{display:flex;flex-direction:column;gap:2px;min-width:0}}
  .cite-btn{{
-  appearance:none;border:1px solid #BFDBFE;background:var(--action-soft);color:var(--action);
-  font-family:var(--mono);font-size:12px;font-weight:600;
-  padding:3px 9px;border-radius:var(--radius);cursor:pointer;
-  display:inline-flex;align-items:center;gap:5px;
-  transition:background .12s ease,border-color .12s ease;
+  appearance:none;
+  border:none;
+  background:none;
+  padding:0;
+  align-self:flex-start;
+  font-family:var(--mono);
+  font-size:12px;
+  font-weight:600;
+  color:var(--terracotta);
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  text-decoration:underline;
+  text-underline-offset:3px;
  }}
- .cite-btn:hover{{background:#DBEAFE;border-color:var(--action)}}
- .cite-excerpt{{color:var(--muted)}}
+ .cite-btn:hover{{color:var(--terracotta-hover)}}
+ .cite-excerpt{{color:var(--ink-2);font-size:12px;overflow-wrap:anywhere}}
 
- /* Source Viewer (inside Inspector & Full View) */
+ /* Verbatim Paper Source Sheet */
  .src-box{{
-  border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
-  font-family:var(--mono);font-size:12.5px;background:var(--surface);
+  border:1px solid var(--hairline);
+  background:var(--vellum-bright);
+  font-family:var(--mono);
+  font-size:12.5px;
  }}
  .src-line{{
-  display:grid;grid-template-columns:46px 1fr;padding:4px 12px;
-  border-bottom:1px solid var(--border-soft);transition:background .15s ease;
+  display:grid;
+  grid-template-columns:46px 1fr;
+  padding:4px 12px;
+  border-bottom:1px solid var(--hairline-soft);
  }}
  .src-line:last-child{{border-bottom:none}}
- .src-line.cited{{background:var(--ok-bg)}}
- .src-line.focused{{background:var(--warn-bg)}}
+ .src-line.cited{{background:var(--cite-wash)}}
+ .src-line.focused{{background:var(--focus-wash)}}
  .ln{{
-  color:var(--muted);user-select:none;display:inline-flex;align-items:center;
-  justify-content:flex-end;gap:5px;padding-right:12px;font-variant-numeric:tabular-nums;
+  color:var(--muted);
+  user-select:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:5px;
+  padding-right:12px;
+  font-variant-numeric:tabular-nums;
  }}
- .src-line.cited .ln{{color:var(--ok);font-weight:600}}
- .src-line.focused .ln{{color:#1E293B;font-weight:700}}
- .ln-dot{{width:6px;height:6px;border-radius:999px;background:currentColor;display:inline-block;flex-shrink:0}}
+ .src-line.cited .ln,.src-line.focused .ln{{color:var(--ink);font-weight:700}}
+ .ln-dot{{width:5px;height:5px;border-radius:50%;background:var(--terracotta);display:inline-block;flex-shrink:0}}
  .lc{{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}}
 
- /* HITL Draft Editor inside Inspector */
+ /* HITL Isolated Draft Form */
  .hitl-notice{{
-  padding:11px 13px;border-radius:var(--radius);
-  background:var(--warn-bg);color:var(--warn);font-size:12.5px;line-height:1.48;
+  padding:10px 13px;
+  background:var(--vellum-bright);
+  border:1px solid var(--hairline);
+  color:var(--ink-2);
+  font-size:12.5px;
+  line-height:1.5;
  }}
  .draft-fields{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
  .draft-fields .full{{grid-column:1 / -1}}
- .field-lbl{{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:4px}}
+ .field-lbl{{display:block;font-size:12px;font-weight:700;color:var(--ink);margin-bottom:4px}}
  .field-input{{
-  width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);
-  font-family:var(--sans);font-size:13px;color:var(--ink);background:var(--surface);
+  width:100%;
+  padding:8px 10px;
+  border:1px solid #B5B19C;
+  border-radius:2px;
+  font-family:var(--sans);
+  font-size:13px;
+  color:var(--ink);
+  background:var(--vellum-bright);
  }}
- .field-input:focus{{border-color:var(--action)}}
+ .field-input:focus{{border-color:var(--terracotta)}}
  .draft-guard{{
-  padding:9px 12px;border-radius:var(--radius);font-size:12px;
-  background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;
+  padding:9px 12px;
+  font-size:12px;
+  background:var(--cite-wash);
+  border:1px solid #D9A784;
+  color:#7A270D;
  }}
- .mail-subj{{font-size:13px;font-weight:600;color:var(--ink);padding:8px 10px;background:var(--surface-2);border:1px solid var(--border-soft);border-radius:var(--radius)}}
+ .mail-subj{{
+  font-size:13px;
+  font-weight:700;
+  color:var(--ink);
+  padding:8px 10px;
+  background:var(--vellum-bright);
+  border:1px solid var(--hairline);
+ }}
  .mail-body{{
-  margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);
-  background:var(--surface-2);font-family:var(--sans);font-size:13px;line-height:1.58;
-  white-space:pre-wrap;color:var(--ink);max-width:66ch;
+  margin:0;
+  padding:12px 14px;
+  border:1px solid var(--hairline);
+  background:var(--vellum-bright);
+  font-family:var(--sans);
+  font-size:13px;
+  line-height:1.58;
+  white-space:pre-wrap;
+  color:var(--ink);
+  max-width:66ch;
  }}
- .btn-row{{display:flex;gap:8px;flex-wrap:wrap}}
- .btn{{
-  appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--ink);
-  padding:8px 13px;border-radius:var(--radius);font-family:var(--sans);font-size:12.5px;font-weight:600;
-  display:inline-flex;align-items:center;gap:6px;
-  cursor:pointer;transition:background .12s ease,border-color .12s ease;
- }}
- .btn:hover{{background:var(--surface-3);border-color:var(--muted)}}
- .btn.primary{{background:var(--action);border-color:var(--action);color:#FFFFFF}}
- .btn.primary:hover{{background:var(--action-hover)}}
- .mini-btn{{
-  appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);
-  padding:4px 8px;border-radius:var(--radius);font-family:var(--mono);font-size:12px;
-  display:inline-flex;align-items:center;gap:5px;
-  cursor:pointer;
- }}
- .mini-btn:hover{{border-color:var(--action);color:var(--action)}}
 
- /* Full Sources View & JSON View */
- .view-head{{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}}
- .view-head h2{{margin:0;font-family:var(--display);font-size:18px;font-weight:700;color:var(--ink)}}
+ /* Buttons & Text Triggers */
+ .btn-row{{display:flex;gap:10px;flex-wrap:wrap;align-items:center}}
+ .btn{{
+  appearance:none;
+  border:1px solid var(--datum-rule);
+  border-radius:2px;
+  background:var(--vellum-bright);
+  color:var(--ink);
+  padding:8px 14px;
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:700;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  cursor:pointer;
+  transition:background .15s var(--ease-out),border-color .15s var(--ease-out),color .15s var(--ease-out);
+ }}
+ .btn:hover{{background:var(--selection)}}
+ .btn.primary{{
+  background:var(--terracotta);
+  border-color:var(--terracotta);
+  color:#FAF9F5;
+ }}
+ .btn.primary:hover{{background:var(--terracotta-hover);border-color:var(--terracotta-hover)}}
+
+ .text-action{{
+  appearance:none;
+  background:none;
+  border:none;
+  padding:4px 0;
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:700;
+  color:var(--terracotta);
+  cursor:pointer;
+  white-space:nowrap;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+ }}
+ .text-action:hover{{color:var(--terracotta-hover)}}
+
+ /* Full Sources & Audit JSON Views (Tiled Edge-to-Edge) */
+ .subview-bar{{
+  padding:18px 28px;
+  border-bottom:1.5px solid var(--datum-rule);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+ }}
+ .subview-bar h2{{margin:0;font-size:19px;font-weight:800;letter-spacing:-0.02em}}
  .search-input{{
-  padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);
-  font-family:var(--sans);font-size:13px;min-width:240px;background:var(--surface);color:var(--ink);
+  padding:8px 12px;
+  border:1px solid #B5B19C;
+  border-radius:2px;
+  font-family:var(--sans);
+  font-size:13px;
+  min-width:250px;
+  background:var(--vellum-bright);
+  color:var(--ink);
  }}
- .src-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}}
- .src-card{{display:flex;flex-direction:column;overflow:hidden}}
+ .src-grid{{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }}
+ .src-sheet{{
+  display:flex;
+  flex-direction:column;
+  border-bottom:1px solid var(--hairline);
+  border-right:1px solid var(--hairline);
+  background:var(--vellum-bright);
+ }}
+ .src-sheet:nth-child(2n){{border-right:none}}
  .src-head{{
-  padding:11px 14px;background:var(--surface-2);border-bottom:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:12px 20px;
+  background:var(--marginalia);
+  border-bottom:1px solid var(--hairline);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
  }}
- .src-head-main{{display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
- .src-head-actions{{display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
- .file-title{{margin:0;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--ink)}}
+ .src-head-main{{display:flex;align-items:center;gap:12px;flex-wrap:wrap}}
+ .src-head-actions{{display:flex;align-items:center;gap:14px;flex-wrap:wrap}}
+ .file-title{{margin:0;font-family:var(--mono);font-size:13px;font-weight:700;color:var(--ink)}}
  .src-body{{padding:6px 0;flex:1;font-family:var(--mono);font-size:12.5px}}
 
- .json-panel{{padding:16px 18px}}
+ .json-wrap{{background:var(--vellum)}}
  .json-pre{{
-  margin:12px 0 0;padding:16px;border-radius:var(--radius);
-  background:#0F172A;color:#E2E8F0;color-scheme:dark;
-  scrollbar-width:thin;scrollbar-color:#475569 #0F172A;
-  font-family:var(--mono);font-size:12.5px;line-height:1.55;
-  max-height:640px;overflow:auto;
+  margin:0;
+  padding:20px 28px;
+  background:#151E1B;
+  color:#E7ECE9;
+  color-scheme:dark;
+  scrollbar-width:thin;
+  scrollbar-color:#4A5D55 #151E1B;
+  font-family:var(--mono);
+  font-size:12.5px;
+  line-height:1.58;
+  max-height:660px;
+  overflow:auto;
  }}
- .warn-panel{{padding:14px 16px;background:var(--warn-bg);border-color:#F59E0B;color:var(--warn)}}
- .warn-panel h3{{margin:0 0 6px;font-size:14px}}
- .empty-box{{padding:18px;color:var(--muted)}}
+ .warn-band{{
+  padding:16px 28px;
+  border-top:1.5px solid var(--warn);
+  background:var(--cite-wash);
+  color:var(--warn);
+ }}
+ .warn-band h3{{margin:0 0 6px;font-size:14px}}
+ .empty-folio{{padding:28px;color:var(--muted)}}
 
  /* Footer */
  footer{{
-  max-width:1440px;margin:0 auto;padding:14px 24px 32px;
-  border-top:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  font-size:12px;color:var(--muted);
+  max-width:1480px;
+  margin:0 auto;
+  padding:16px 28px 34px;
+  border-top:1.5px solid var(--datum-rule);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  font-size:12px;
+  color:var(--muted);
  }}
- footer a{{color:var(--ink-2);text-decoration:underline;text-underline-offset:2px;font-weight:600}}
- footer a:hover{{color:var(--action)}}
+ footer a{{color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;font-weight:700}}
+ footer a:hover{{color:var(--terracotta)}}
 
  .print-only{{display:none}}
 
- /* Tablet & Mobile Responsive */
- @media (max-width:1120px){{
-  .decision-strip{{grid-template-columns:1fr}}
-  .workbench{{grid-template-columns:1fr}}
-  .inspector{{
-   position:fixed;inset:0;top:0;z-index:50;border-radius:0;border:none;
-   overflow-y:auto;display:none;
+ /* Responsive Reflow */
+ @media (max-width:1140px){{
+  .exec-band{{grid-template-columns:1fr}}
+  .marginalia-stats{{border-left:none;border-top:1px solid var(--datum-rule)}}
+  .split-folio{{grid-template-columns:1fr}}
+  .inspector-folio{{
+   position:fixed;
+   inset:0;
+   z-index:50;
+   border-left:none;
+   overflow-y:auto;
+   display:none;
   }}
-  .inspector.drawer-open{{display:flex}}
+  .inspector-folio.drawer-open{{display:flex}}
+  .insp-sticky{{position:static}}
   .insp-back{{display:inline-flex;align-items:center;gap:6px}}
  }}
  @media (max-width:768px){{
-  .top-bar{{position:static}}
-  .top-inner{{padding:10px 14px;gap:10px}}
-  main{{padding:12px 14px 36px}}
-  h1{{font-size:21px}}
-  .top-right{{width:100%;gap:8px}}
-  .view-tabs{{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
-  .view-tab{{text-align:center;min-height:38px;padding:7px 4px;font-size:12px}}
+  .masthead{{position:static}}
+  .masthead-inner{{padding:12px 16px;gap:10px}}
+  .folio-sheet{{border-left:none;border-right:none}}
+  h1{{font-size:18px}}
+  .top-controls{{width:100%;gap:8px}}
+  .view-tabs{{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid rgba(184,201,193,.25)}}
+  .view-tab{{text-align:center;padding:8px 4px;font-size:12px}}
   .hdr-actions{{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}}
-  .hdr-btn{{justify-content:center;padding:7px 8px;font-size:12px}}
-  .verdict-box{{padding:12px 14px;gap:8px}}
-  .verdict-head h2{{font-size:17px}}
-  .kpi-strip{{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
-  .kpi-tile{{padding:10px 9px}}
-  .kpi-val{{font-size:14.5px}}
-  .kpi-val .kpi-denom{{display:block;font-size:11.5px}}
-  .table-shell{{display:none}}
-  .mobile-cards{{display:flex}}
-  .gov-row{{grid-template-columns:1fr;gap:6px;align-items:start}}
+  .hdr-btn{{justify-content:center;padding:8px;font-size:12px}}
+  .verdict-zone{{padding:16px}}
+  .verdict-head h2{{font-size:20px}}
+  .stat-row{{padding:11px 16px}}
+  .stat-fig{{font-size:16px}}
+  .ledger-bar{{padding:14px 16px 0;gap:6px}}
+  .filter-tabs{{width:100%;gap:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}}
+  .filter-tabs::-webkit-scrollbar{{display:none}}
+  .flt-btn{{font-size:12px}}
+  .table-wrap{{display:none}}
+  .mobile-bands{{display:flex}}
+  .gov-band{{padding:16px}}
+  .gov-row{{grid-template-columns:1fr;gap:6px}}
   .gov-cta{{justify-self:start}}
+  .method-band{{padding:13px 16px}}
+  .insp-head,.insp-body{{padding-left:16px;padding-right:16px}}
+  .insp-tabs{{padding:0 16px}}
+  .cite-item{{grid-template-columns:1fr;gap:2px}}
   .src-grid{{grid-template-columns:1fr}}
+  .src-sheet{{border-right:none}}
   .draft-fields{{grid-template-columns:1fr}}
-  .json-pre{{white-space:pre-wrap;overflow-wrap:anywhere}}
-  footer{{padding:14px 16px 28px}}
+  .subview-bar{{padding:16px}}
+  .json-pre{{padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}}
+  footer{{padding:16px 16px 28px}}
  }}
  @media (pointer:coarse){{
-  .hdr-btn,.flt-btn,.btn,.cite-btn,.link-btn,.mini-btn,.insp-tab,.view-tab{{min-height:44px;display:inline-flex;align-items:center}}
-  .cite-btn{{padding:8px 12px}}
-  .flt-btn{{padding:8px 12px}}
+  .hdr-btn,.flt-btn,.btn,.cite-btn,.text-action,.insp-tab,.view-tab{{min-height:44px;display:inline-flex;align-items:center}}
  }}
  @media (prefers-reduced-motion:reduce){{
   html{{scroll-behavior:auto}}
   *{{transition:none !important;animation:none !important}}
  }}
  @media print{{
-  body{{background:#FFFFFF;color:#000000;font-size:11pt}}
-  .top-bar{{position:static;background:#FFFFFF;color:#000000;border-bottom:2px solid #000000}}
-  h1,.rfq-code,.meta-line{{color:#000000 !important}}
-  .rfq-code{{background:#F1F5F9;border:1px solid #94A3B8}}
-  .view-tabs,.hdr-actions,.filter-group,.gov-cta,.inspector,.mobile-cards,.btn-row,.search-input{{display:none !important}}
-  .table-shell{{display:block !important;overflow:visible}}
-  .decision-strip,.workbench{{display:block}}
-  .panel-box,.kpi-tile{{box-shadow:none;border-color:#94A3B8;break-inside:avoid;margin-bottom:12px}}
-  .kpi-strip{{grid-template-columns:repeat(3,1fr);margin-top:10px}}
-  .print-only{{display:block;margin-top:18px}}
-  .print-offer{{border-top:1px solid #94A3B8;padding:10px 0;break-inside:avoid}}
-  .print-offer h3{{margin:0 0 4px;font-size:12pt}}
+  body,.folio-sheet,.marginalia-stats,.method-band{{background:#FFFFFF;color:#000000;font-size:10.5pt}}
+  .masthead{{position:static;background:#FFFFFF;color:#000000;border-bottom:2px solid #000000}}
+  h1,.rfq-id,.meta-line,.meta-line strong{{color:#000000 !important}}
+  .view-tabs,.hdr-actions,.filter-tabs,.gov-cta,.inspector-folio,.mobile-bands,.btn-row,.verdict-actions,.search-input{{display:none !important}}
+  .table-wrap{{display:block !important;overflow:visible}}
+  .exec-band,.split-folio{{display:block}}
+  .marginalia-stats{{border-top:1px solid #000000;border-left:none}}
+  .print-only{{display:block;padding:18px 28px}}
+  .print-offer{{border-top:1px solid #888888;padding:10px 0;break-inside:avoid}}
+  .print-offer h3{{margin:0 0 4px;font-size:11.5pt}}
   .print-offer ul{{margin:6px 0;padding-left:18px}}
  }}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <pattern id="hatch-hold" width="5" height="5" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+   <line x1="0" y1="0" x2="0" y2="5" stroke="#9E3818" stroke-width="1.35"/>
+  </pattern>
+ </defs>
+</svg>
 <div id="live-status" class="sr-only" role="status" aria-live="polite"></div>
 
-<header class="top-bar">
- <div class="top-inner">
+<header class="masthead">
+ <div class="masthead-inner">
   <div class="brand-wrap">
-   <svg class="brand-mark" width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <rect x="2" y="2" width="20" height="20" rx="2.5" stroke="currentColor" stroke-width="1.75"/>
-    <path d="M5.5 12H9.5M14.5 12H18.5M9.5 12L14 7.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
-    <circle cx="9.5" cy="12" r="1.5" fill="currentColor"/>
-    <circle cx="14.5" cy="12" r="1.5" fill="currentColor"/>
+   <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M12 2V7M12 17V22M2 12H7M17 12H22" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
    </svg>
    <div class="brand-copy">
     <div class="title-line">
      <h1>{e(rfq.title)}</h1>
-     <span class="rfq-code">{e(rfq.rfq_id)}</span>
+     <span class="rfq-id">{e(rfq.rfq_id)}</span>
     </div>
     <div class="meta-line">
-     <span>Requisito <strong class="mono">≥ {e(es_num(rfq.required_power_value))} {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</strong></span>
-     <span>Tasa <strong class="mono">{e(fx_label)}</strong></span>
+     <span>Umbral <strong class="mono">≥ {e(es_num(rfq.required_power_value))} {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}</strong></span>
+     <span>Cambio <strong class="mono">{e(fx_label)}</strong></span>
      <span class="nowrap">{e(formatted_utc)}</span>
     </div>
    </div>
   </div>
 
-  <div class="top-right">
-   <nav class="view-tabs" role="tablist" aria-label="Vistas del reporte">
+  <div class="top-controls">
+   <nav class="view-tabs" role="tablist" aria-label="Vistas del folio">
     <button type="button" class="view-tab" role="tab" id="vtab-mesa" aria-selected="true" aria-controls="view-mesa" tabindex="0" data-view="mesa">Evaluación</button>
     {sources_view_btn}
     <button type="button" class="view-tab" role="tab" id="vtab-json" aria-selected="false" aria-controls="view-json" tabindex="-1" data-view="json">Audit JSON</button>
    </nav>
    <div class="hdr-actions">
-    <button type="button" class="hdr-btn" id="btn-export-csv" data-label="Exportar CSV">
+    <button type="button" class="hdr-btn" id="btn-export-csv">
      <svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M2.5 13H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
      <span>Exportar CSV</span>
     </button>
     <button type="button" class="hdr-btn" id="btn-print">
      <svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 5.5V2.5H11.5V5.5M4.5 11H3V6.5H13V11H11.5M4.5 9.5H11.5V13.5H4.5V9.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-     <span>Imprimir dossier</span>
+     <span>Imprimir acta</span>
     </button>
    </div>
   </div>
  </div>
 </header>
 
-<main>
+<main class="folio-sheet">
  <section id="view-mesa" class="view-panel active" role="tabpanel" aria-labelledby="vtab-mesa">
-  <section class="decision-strip" aria-label="Veredicto preliminar y cifras clave">
-   <div class="panel-box verdict-box">
+  <section class="exec-band" aria-label="Dictamen ejecutivo y magnitudes de licitación">
+   <div class="verdict-zone">
     <div class="verdict-head">
      <h2>{e(verdict_title)}</h2>
-     <span class="st-tag tone-{verdict_tone}">{e(verdict_tag)}</span>
+     <span class="st-mark tone-{verdict_tone}">{_svg_survey_symbol(verdict_sym)}<span>{e(verdict_tag)}</span></span>
     </div>
-    <p class="verdict-copy">{summary_html}</p>
+    <p class="verdict-summary">{summary_html}</p>
     <div class="verdict-actions">
-     {f"<button type='button' class='link-btn' data-select-offer='{e(held_cheaper.quote_label)}' data-inspector-tab='draft' data-open-drawer='1'><span>Revisar consulta a Oferta {e(held_cheaper.quote_label)}</span>{_ICO_ARROW_R}</button>" if held_cheaper and held_cheaper.quote_label in draft_by_label else ""}
-     {f"<button type='button' class='link-btn' data-select-offer='{e(baseline.quote_label)}' data-inspector-tab='rules' data-open-drawer='1'><span>Auditar respaldo de Oferta {e(baseline.quote_label)}</span>{_ICO_ARROW_R}</button>" if baseline else ""}
+     {exec_primary_cta}
+     {exec_secondary_cta}
     </div>
    </div>
 
-   <div class="kpi-strip">
-    <div class="kpi-tile">
-     <span class="kpi-lbl">{e(kpi1_label)}</span>
-     <div class="kpi-val tone-{kpi1_tone}-text"><span class="mono">{e(kpi1_val)}</span></div>
-     <span class="kpi-sub">{e(kpi1_sub)}</span>
+   <div class="marginalia-stats" aria-label="Magnitudes clave de la evaluación">
+    <div class="stat-row">
+     <div class="stat-meta">
+      <span class="stat-lbl">{e(kpi1_label)}</span>
+      <span class="stat-sub">{e(kpi1_sub)}</span>
+     </div>
+     <div class="stat-fig tone-{kpi1_tone}">{e(kpi1_val)}</div>
     </div>
-    <div class="kpi-tile">
-     <span class="kpi-lbl">Ofertas únicas</span>
-     <div class="kpi-val"><span class="mono">{result.unique_quotes_evaluated}</span> <span class="kpi-denom">/ {result.total_quotes_received} recibidas</span></div>
-     <span class="kpi-sub">{e(kpi2_sub)}</span>
+    <div class="stat-row">
+     <div class="stat-meta">
+      <span class="stat-lbl">Cobertura documental</span>
+      <span class="stat-sub">{e(kpi2_sub)}</span>
+     </div>
+     <div class="stat-fig">{result.unique_quotes_evaluated} <span class="stat-unit">de {result.total_quotes_received}</span></div>
     </div>
-    <div class="kpi-tile">
-     <span class="kpi-lbl">Por aprobar (HITL)</span>
-     <div class="kpi-val tone-warn-text" id="kpi-pending-count"><span class="mono">{pending_count}</span> <span class="kpi-unit">{'acción' if pending_count == 1 else 'acciones'}</span></div>
-     <span class="kpi-sub">{e(kpi3_sub)}</span>
+    <div class="stat-row">
+     <div class="stat-meta">
+      <span class="stat-lbl">Gobernanza humana (HITL)</span>
+      <span class="stat-sub">{e(kpi3_sub)}</span>
+     </div>
+     <div class="stat-fig tone-warn" id="kpi-pending-count"><span>{pending_count}</span> <span class="stat-unit">{'pendiente' if pending_count == 1 else 'pendientes'}</span></div>
     </div>
    </div>
   </section>
 
-  <div class="workbench">
-   <div class="left-col">
-    <section aria-label="Cuadro comparativo de ofertas">
-     <div class="table-bar">
+  <div class="split-folio">
+   <div class="ledger-sheet">
+    <section aria-label="Cuadro comparativo de cotizaciones">
+     <div class="ledger-bar">
       <h2 class="section-title">Cuadro comparativo</h2>
-      <div class="filter-group" role="group" aria-label="Filtrar cotizaciones por estado">
+      <div class="filter-tabs" role="group" aria-label="Filtrar ofertas por dictamen">
        <button type="button" class="flt-btn" data-filter="ALL" aria-pressed="true">Todas ({bucket_counts['ALL']})</button>
        <button type="button" class="flt-btn" data-filter="ELIGIBLE" aria-pressed="false">Elegibles ({bucket_counts['ELIGIBLE']})</button>
-       <button type="button" class="flt-btn" data-filter="ACTION" aria-pressed="false">Requieren acción ({bucket_counts['ACTION']})</button>
+       <button type="button" class="flt-btn" data-filter="ACTION" aria-pressed="false">Por aclarar ({bucket_counts['ACTION']})</button>
        <button type="button" class="flt-btn" data-filter="EXCLUDED" aria-pressed="false">Excluidas ({bucket_counts['EXCLUDED']})</button>
       </div>
      </div>
 
-     <div class="panel-box table-shell">
+     <div class="table-wrap">
       <table class="cmp-table" id="cmp-table">
-       <caption>Ofertas ordenadas por prioridad de decisión. Selecciona cualquier fila para inspeccionar reglas, citas literales y borrador HITL en el panel derecho.</caption>
+       <caption>Ordenado por prioridad de decisión. La línea vertical de cada escala marca la referencia #1 (* diferencial sujeto a aclaración técnica en {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}); selecciona una fila para auditar su respaldo a la derecha.</caption>
        <thead>
         <tr>
          <th scope="col" aria-sort="ascending"><button type="button" class="sort-btn" data-sort="priority" data-active="true"><span>Oferta</span>{_ICO_SORT}</button></th>
-         <th scope="col">Estado</th>
+         <th scope="col">Dictamen</th>
          <th scope="col">Potencia</th>
          <th scope="col" class="r" aria-sort="none"><button type="button" class="sort-btn" data-sort="price"><span>Precio USD</span>{_ICO_SORT}</button></th>
-         <th scope="col" class="r" aria-sort="none"><button type="button" class="sort-btn" data-sort="delivery"><span>Delta · Plazo</span>{_ICO_SORT}</button></th>
-         <th scope="col" class="c" title="Duplicados · Completitud · Moneda · Potencia">Reglas<span class="th-key">D·C·M·P</span></th>
+         <th scope="col" class="r" aria-sort="none"><button type="button" class="sort-btn" data-sort="delivery"><span>Escala vs #1 · Plazo</span>{_ICO_SORT}</button></th>
+         <th scope="col" class="c" title="Duplicados · Completitud · Moneda · Potencia">Reglas<span class="th-sub">D·C·M·P</span></th>
         </tr>
        </thead>
        <tbody id="compare-tbody">
         {''.join(table_rows)}
         <tr id="empty-filter-row" class="empty-row" hidden>
-         <td colspan="6">Ninguna oferta coincide con este filtro. <button type="button" class="link-btn" id="reset-filter-btn">Ver todas las ofertas</button></td>
+         <td colspan="6">Ninguna oferta coincide con este filtro. <button type="button" class="text-action" id="reset-filter-btn">Mostrar todas las ofertas</button></td>
         </tr>
        </tbody>
       </table>
      </div>
 
-     <div class="mobile-cards" id="mobile-cards">
-      {''.join(mobile_cards)}
-      <div id="mobile-empty" class="panel-box empty-box" hidden>
-       Ninguna oferta coincide con este filtro. <button type="button" class="link-btn" id="mobile-reset-btn">Ver todas las ofertas</button>
+     <div class="mobile-bands" id="mobile-cards">
+      <div class="mobile-legend">Línea vertical en escala = referencia #1 · * Diferencial sujeto a aclaración en {e(rfq.required_power_unit)} {e(rfq.required_power_regime)}.</div>
+      {''.join(mobile_bands)}
+      <div id="mobile-empty" class="empty-folio" hidden>
+       Ninguna oferta coincide con este filtro. <button type="button" class="text-action" id="mobile-reset-btn">Mostrar todas las ofertas</button>
       </div>
      </div>
     </section>
 
-    <section class="panel-box gov-box" aria-label="Cola de aprobación humana">
+    <section class="gov-band" aria-label="Cola de aprobación humana">
      <div class="gov-head">
       <h2>Cola de aprobación humana</h2>
       <span class="gov-meta" id="gov-progress-label">{pending_count} {'pendiente' if pending_count == 1 else 'pendientes'} · envío automático deshabilitado</span>
@@ -1595,8 +2102,8 @@ def render_html_report(
      <div id="gov-list">{gov_html}</div>
     </section>
 
-    <details class="panel-box method-note">
-     <summary><span>Criterios normativos y de cálculo aplicados a esta solicitud</span>{_ICO_CHEVRON}</summary>
+    <details class="method-band">
+     <summary><span>Criterios normativos y de cálculo aplicados a esta licitación</span>{_ICO_CHEVRON}</summary>
      <ul class="method-list">
       {''.join(f'<li>{m}</li>' for m in method_notes)}
      </ul>
@@ -1605,58 +2112,60 @@ def render_html_report(
     {warnings_html}
    </div>
 
-   <aside class="panel-box inspector" id="evidence-inspector" aria-label="Inspector de evidencia">
-    <div class="insp-head">
-     <button type="button" class="insp-back" id="btn-close-drawer">{_ICO_ARROW_L}<span>Volver a ofertas</span></button>
-     <div class="insp-title-row">
-      <h2 id="insp-title">{e(insp_init_title)}</h2>
-      <div id="insp-badge">{insp_init_badge}</div>
+   <aside class="inspector-folio" id="evidence-inspector" aria-label="Folio de evidencia y borradores">
+    <div class="insp-sticky">
+     <div class="insp-head">
+      <button type="button" class="insp-back" id="btn-close-drawer">{_ICO_ARROW_L}<span>Volver al cuadro comparativo</span></button>
+      <div class="insp-title-row">
+       <h2 id="insp-title">{e(insp_init_title)}</h2>
+       <div id="insp-badge">{insp_init_badge}</div>
+      </div>
+      <div class="insp-meta-row">
+       <span id="insp-meta" class="mono">{e(insp_init_meta)}</span>
+       <button type="button" class="text-action" id="btn-copy-sha"><span>Copiar hash</span></button>
+      </div>
      </div>
-     <div class="insp-meta-row">
-      <span id="insp-meta" class="mono">{e(insp_init_meta)}</span>
-      <button type="button" class="mini-btn" id="btn-copy-sha" data-label="Copiar SHA-256">Copiar SHA-256</button>
+
+     <div class="insp-tabs" role="tablist" aria-label="Secciones del folio de evidencia">
+      <button type="button" class="insp-tab" role="tab" id="itab-rules" aria-selected="true" aria-controls="ipanel-rules" tabindex="0" data-itab="rules">Reglas y citas</button>
+      <button type="button" class="insp-tab" role="tab" id="itab-source" aria-selected="false" aria-controls="ipanel-source" tabindex="-1" data-itab="source">Documento fuente</button>
+      <button type="button" class="insp-tab" role="tab" id="itab-draft" aria-selected="false" aria-controls="ipanel-draft" tabindex="-1" data-itab="draft">Borrador HITL</button>
      </div>
-    </div>
 
-    <div class="insp-tabs" role="tablist" aria-label="Secciones del inspector">
-     <button type="button" class="insp-tab" role="tab" id="itab-rules" aria-selected="true" aria-controls="ipanel-rules" tabindex="0" data-itab="rules">Reglas y citas</button>
-     <button type="button" class="insp-tab" role="tab" id="itab-source" aria-selected="false" aria-controls="ipanel-source" tabindex="-1" data-itab="source">Documento fuente</button>
-     <button type="button" class="insp-tab" role="tab" id="itab-draft" aria-selected="false" aria-controls="ipanel-draft" tabindex="-1" data-itab="draft">Borrador HITL</button>
-    </div>
-
-    <div class="insp-body">
-     <div id="ipanel-rules" class="insp-subpanel active" role="tabpanel" aria-labelledby="itab-rules"></div>
-     <div id="ipanel-source" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-source"></div>
-     <div id="ipanel-draft" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-draft"></div>
+     <div class="insp-body">
+      <div id="ipanel-rules" class="insp-subpanel active" role="tabpanel" aria-labelledby="itab-rules"></div>
+      <div id="ipanel-source" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-source"></div>
+      <div id="ipanel-draft" class="insp-subpanel" role="tabpanel" aria-labelledby="itab-draft"></div>
+     </div>
     </div>
    </aside>
   </div>
 
   <section class="print-only" aria-label="Anexo de auditoría imprimible">
-   <h2>Anexo de auditoría y trazabilidad a fuente</h2>
+   <h2>Anexo de trazabilidad documental</h2>
    {''.join(print_audit_blocks)}
   </section>
  </section>
 
  {f'''<section id="view-fuentes" class="view-panel" role="tabpanel" aria-labelledby="vtab-fuentes">
-  <div class="view-head">
-   <h2>Documentos fuente evaluados</h2>
-   <input type="search" id="src-search" class="search-input" placeholder="Buscar texto, moneda o archivo…" aria-label="Buscar en documentos fuente">
+  <div class="subview-bar">
+   <h2>Documentos originales recibidos</h2>
+   <input type="search" id="src-search" class="search-input" placeholder="Filtrar por texto, moneda o archivo…" aria-label="Buscar en documentos originales">
   </div>
   {source_docs_html}
  </section>''' if has_sources else ''}
 
  <section id="view-json" class="view-panel" role="tabpanel" aria-labelledby="vtab-json">
-  <div class="panel-box json-panel">
-   <div class="view-head">
+  <div class="json-wrap">
+   <div class="subview-bar">
     <div>
-     <h2>Registro de auditoría (audit_log.json)</h2>
-     <p class="cell-sub">Salida inmutable · Reglas v{e(result.rules_version)} · Extractor {e(result.extractor_mode)} (llamadas LLM: {result.llm_calls_made}, caché: {result.llm_cache_hits}, costo IA: USD {e(str(result.estimated_total_llm_cost_usd))})</p>
+     <h2>Registro inmutable (audit_log.json)</h2>
+     <div class="cell-sub">Reglas v{e(result.rules_version)} · Extractor {e(result.extractor_mode)} (llamadas LLM: {result.llm_calls_made}, caché: {result.llm_cache_hits}, costo IA: USD {e(str(result.estimated_total_llm_cost_usd))})</div>
     </div>
     <div class="btn-row">
      <input type="search" id="json-search" class="search-input" placeholder="Filtrar líneas del JSON…" aria-label="Filtrar líneas del JSON">
-     <button type="button" class="btn" id="btn-copy-json" data-label="Copiar JSON">Copiar JSON</button>
-     <button type="button" class="btn primary" id="btn-download-json" data-label="Descargar JSON">Descargar JSON</button>
+     <button type="button" class="btn" id="btn-copy-json">Copiar JSON</button>
+     <button type="button" class="btn primary" id="btn-download-json">Descargar JSON</button>
     </div>
    </div>
    <pre class="json-pre" id="audit-json-view">{e(audit_json_raw)}</pre>
@@ -1706,18 +2215,26 @@ function esc(str) {{
     .replace(/'/g, '&#39;');
 }}
 
+function svgSurvey(kind) {{
+  if (kind === 'benchmark') return '<svg class="ico" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>';
+  if (kind === 'station') return '<svg class="ico" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.3L13.8 12.7H2.2L8 2.3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="9.2" r="1.3" fill="currentColor"/></svg>';
+  if (kind === 'partial') return '<svg class="ico" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 2.5A5.5 5.5 0 0 1 8 13.5Z" fill="currentColor"/></svg>';
+  if (kind === 'cross') return '<svg class="ico" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 5.5L10.5 10.5M10.5 5.5L5.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  return '<svg class="ico" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 6.2H13.5M2.5 9.8H13.5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.2" stroke-linecap="round"/></svg>';
+}}
+
 function svgMark(kind) {{
-  if (kind === 'check') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.3L4.8 8.6L9.5 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  if (kind === 'alert') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5V6.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="6" cy="9.2" r="1" fill="currentColor"/></svg>';
-  if (kind === 'pause') return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.2 3V9M7.8 3V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  return '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  if (kind === 'check') return '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.6 7.3L5.4 10.1L11.4 3.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'alert') return '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 2.6V7.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="7" cy="10.6" r="1.15" fill="currentColor"/></svg>';
+  if (kind === 'pause') return '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M4.8 3.2V10.8M9.2 3.2V10.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  return '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.6 3.6L10.4 10.4M10.4 3.6L3.6 10.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 }}
 
 function svgIcon(kind) {{
   if (kind === 'check') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.3L6.6 11.4L12.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  if (kind === 'arrow-r') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  if (kind === 'arrow-l') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.5 8H3.5M7 4.5L3.5 8L7 11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return '<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 11L11 5M6.5 5H11V9.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'arrow-r') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 8H12.8M9.2 4.4L12.8 8L9.2 11.6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === 'arrow-l') return '<svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.8 8H3.2M6.8 4.4L3.2 8L6.8 11.6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return '<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8M6.2 4.8H11.2V9.8" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }}
 
 function flashButtonLabel(btn, tempText, withCheck = false) {{
@@ -1801,7 +2318,6 @@ function exportCsv(btn) {{
   downloadBlob('\\ufeff' + lines.join('\\r\\n'), 'text/csv;charset=utf-8', 'comparativo_' + UI.rfq_id + '.csv', btn, 'Cuadro comparativo CSV descargado.');
 }}
 
-/* WAI-ARIA Tablist Helper */
 function bindTablist(selector, onActivate) {{
   const tabs = Array.from(document.querySelectorAll(selector));
   tabs.forEach((tab, i) => {{
@@ -1848,9 +2364,10 @@ function setInspectorTab(itabName, syncHash = true) {{
   if (syncHash) pushHash();
 }}
 
-function openDrawerIfCompact() {{
+function openDrawerIfCompact(triggerEl) {{
   const insp = document.getElementById('evidence-inspector');
-  if (window.matchMedia('(max-width: 1120px)').matches) {{
+  if (window.matchMedia('(max-width: 1140px)').matches) {{
+    STATE.drawerTrigger = triggerEl || document.activeElement;
     insp.classList.add('drawer-open');
     document.body.style.overflow = 'hidden';
     const back = document.getElementById('btn-close-drawer');
@@ -1860,8 +2377,13 @@ function openDrawerIfCompact() {{
 
 function closeDrawer() {{
   const insp = document.getElementById('evidence-inspector');
+  const wasOpen = insp.classList.contains('drawer-open');
   insp.classList.remove('drawer-open');
   document.body.style.overflow = '';
+  if (wasOpen && STATE.drawerTrigger && typeof STATE.drawerTrigger.focus === 'function') {{
+    STATE.drawerTrigger.focus();
+    STATE.drawerTrigger = null;
+  }}
 }}
 
 function getDraftMeta(label) {{
@@ -1907,19 +2429,19 @@ function renderInspector() {{
   if (!d) return;
 
   document.getElementById('insp-title').textContent = 'Oferta ' + d.quote_label + ' · ' + d.supplier_name;
-  document.getElementById('insp-badge').innerHTML = '<span class="st-tag tone-' + esc(d.tone) + '">' + esc(d.status_label) + '</span>';
+  document.getElementById('insp-badge').innerHTML =
+    '<span class="st-mark tone-' + esc(d.tone) + '">' + svgSurvey(d.symbol) + '<span>' + esc(d.status_label) + '</span></span>';
   document.getElementById('insp-meta').textContent = d.source_file + ' · SHA-256 ' + d.sha256.slice(0, 16) + '…';
 
   const shaBtn = document.getElementById('btn-copy-sha');
   shaBtn.onclick = () => copyTextSafe(d.sha256, shaBtn, 'Hash SHA-256 completo copiado.');
 
-  // 1. Reglas y citas
   const rulesHtml = d.rules.map(r => (
     '<li class="rule-item">' +
-    '<span class="rule-dot tone-' + esc(r.tone) + '">' + svgMark(r.mark) + '</span>' +
-    '<div><div class="rule-item-head"><span class="rule-code">' + esc(r.rule_id) + '</span>' +
-    '<strong>' + esc(r.title) + '</strong>' +
-    '<span class="st-tag tone-' + esc(r.tone) + '">' + esc(r.outcome_label) + '</span></div>' +
+    '<span class="rule-mark tone-' + esc(r.tone) + '">' + svgMark(r.mark) + '</span>' +
+    '<div><div class="rule-item-head">' +
+    '<span class="rule-name"><span class="rule-code">' + esc(r.rule_id) + '</span><strong>' + esc(r.title) + '</strong></span>' +
+    '<span class="rule-verdict tone-' + esc(r.tone) + '">' + esc(r.outcome_label) + '</span></div>' +
     '<div class="rule-detail">' + esc(r.detail) + '</div></div></li>'
   )).join('');
 
@@ -1928,17 +2450,17 @@ function renderInspector() {{
     const locEl = (UI.has_sources && c.line_number != null)
       ? '<button type="button" class="cite-btn" data-jump-line="' + c.line_number + '"><span>' + esc(loc) + '</span>' + svgIcon('arrow-ur') + '</button>'
       : '<code class="mono">' + esc(loc) + '</code>';
-    return '<li class="cite-item"><span class="cite-field">' + esc(c.label) + '</span> ' + locEl + ' <span class="cite-excerpt">«' + esc(c.raw_excerpt) + '»</span></li>';
+    return '<li class="cite-item"><span class="cite-field">' + esc(c.label) + '</span><span class="cite-val">' + locEl + '<span class="cite-excerpt">«' + esc(c.raw_excerpt) + '»</span></span></li>';
   }}).join('') || '<li class="muted">Sin citas registradas.</li>';
 
   document.getElementById('ipanel-rules').innerHTML =
-    '<p class="rationale-box">' + esc(d.rationale) + '</p>' +
-    (d.context_note ? '<div class="context-callout">' + esc(d.context_note) + '</div>' : '') +
-    '<div><h3 class="insp-section-hd">Reglas evaluadas</h3><ul class="rule-list">' + rulesHtml + '</ul></div>' +
-    '<div><h3 class="insp-section-hd">Trazabilidad a fuente</h3><ul class="cite-list">' + citesHtml + '</ul></div>' +
+    '<p class="rationale-copy">' + esc(d.rationale) + '</p>' +
+    (d.context_note ? '<div class="norm-note">' + esc(d.context_note) + '</div>' : '') +
+    '<div><h3 class="insp-section-hd">Verificación de reglas</h3><ul class="rule-list">' + rulesHtml + '</ul></div>' +
+    '<div><h3 class="insp-section-hd">Citas literales en documento fuente</h3><ul class="cite-list">' + citesHtml + '</ul></div>' +
     '<div class="btn-row">' +
-    (UI.has_sources && d.focus_line ? '<button type="button" class="btn primary" id="btn-open-src-focus"><span>Ver línea clave (<span class="mono">' + esc(d.source_file) + ':L' + d.focus_line + '</span>)</span>' + svgIcon('arrow-r') + '</button>' : '') +
-    (d.has_draft ? '<button type="button" class="btn" id="btn-open-draft-tab"><span>Abrir borrador HITL</span>' + svgIcon('arrow-r') + '</button>' : '') +
+    (UI.has_sources && d.focus_line ? '<button type="button" class="btn primary" id="btn-open-src-focus"><span>Inspeccionar <span class="mono">' + esc(d.source_file) + ':L' + d.focus_line + '</span></span>' + svgIcon('arrow-r') + '</button>' : '') +
+    (d.has_draft ? '<button type="button" class="btn" id="btn-open-draft-tab"><span>Preparar borrador HITL</span>' + svgIcon('arrow-r') + '</button>' : '') +
     '</div>';
 
   document.querySelectorAll('#ipanel-rules .cite-btn').forEach(b => {{
@@ -1972,7 +2494,7 @@ function renderSourcePane(d) {{
   const panel = document.getElementById('ipanel-source');
   const raw = SOURCES[d.source_file];
   if (!raw) {{
-    panel.innerHTML = '<div class="context-callout">Texto fuente no adjunto para ' + esc(d.source_file) + '.</div>';
+    panel.innerHTML = '<div class="norm-note">Texto fuente no adjunto para ' + esc(d.source_file) + '.</div>';
     return;
   }}
   const citedSet = new Set(d.citations.map(c => c.line_number).filter(n => n != null));
@@ -1983,17 +2505,18 @@ function renderSourcePane(d) {{
     const isCited = citedSet.has(ln);
     const cls = isFocus ? 'src-line focused' : (isCited ? 'src-line cited' : 'src-line');
     const dot = (isFocus || isCited) ? '<span class="ln-dot" aria-hidden="true"></span>' : '';
-    const sr = isFocus ? '<span class="sr-only">Línea seleccionada: </span>' : (isCited ? '<span class="sr-only">Línea citada: </span>' : '');
-    return '<div class="' + cls + '" data-ln="' + ln + '"><span class="ln">' + dot + sr + ln + '</span><span class="lc">' + esc(line || ' ') + '</span></div>';
+    const aria = isFocus ? ' aria-label="Línea seleccionada ' + ln + '"' : (isCited ? ' aria-label="Línea citada ' + ln + '"' : '');
+    const lnPad = String(ln).padStart(2, '0');
+    return '<div class="' + cls + '" data-ln="' + ln + '"' + aria + '><span class="ln">' + dot + lnPad + '</span><span class="lc">' + esc(line || ' ') + '</span></div>';
   }}).join('');
 
   panel.innerHTML =
     '<div class="insp-meta-row">' +
-    '<span>Líneas citadas marcadas en verde; línea activa resaltada en ámbar.</span>' +
-    (STATE.prevItab ? '<button type="button" class="link-btn" id="btn-back-rules">' + svgIcon('arrow-l') + '<span>Volver a reglas</span></button>' : '') +
+    '<span>Líneas citadas marcadas con punto terracota; línea activa resaltada.</span>' +
+    (STATE.prevItab ? '<button type="button" class="text-action" id="btn-back-rules">' + svgIcon('arrow-l') + '<span>Volver a reglas</span></button>' : '') +
     '</div>' +
     '<div class="src-box">' + rows + '</div>' +
-    (UI.has_sources ? '<div class="btn-row"><button type="button" class="btn" id="btn-all-sources"><span>Abrir vista completa de documentos</span>' + svgIcon('arrow-r') + '</button></div>' : '');
+    (UI.has_sources ? '<div class="btn-row"><button type="button" class="text-action" id="btn-all-sources"><span>Ver todos los archivos fuente</span>' + svgIcon('arrow-r') + '</button></div>' : '');
 
   const backBtn = document.getElementById('btn-back-rules');
   if (backBtn) backBtn.addEventListener('click', () => setInspectorTab('rules'));
@@ -2012,8 +2535,8 @@ function renderDraftPane(d) {{
   const panel = document.getElementById('ipanel-draft');
   if (!d.draft) {{
     panel.innerHTML =
-      '<div class="context-callout"><strong>Sin consulta pendiente:</strong> Oferta ' + esc(d.quote_label) +
-      ' (' + esc(d.status_label) + ') no requiere borrador de aclaración al proveedor.</div>';
+      '<div class="norm-note"><strong>Sin consulta requerida:</strong> Oferta ' + esc(d.quote_label) +
+      ' (' + esc(d.status_label) + ') no tiene observaciones pendientes hacia el proveedor.</div>';
     return;
   }}
   const meta = getDraftMeta(d.quote_label);
@@ -2021,21 +2544,21 @@ function renderDraftPane(d) {{
   const hasBrackets = /\\[[^\\]]+\\]/.test(resolvedBody) || !meta.to.trim();
 
   panel.innerHTML =
-    '<div class="hitl-notice"><strong>Control humano obligatorio (HITL):</strong> sin envío automático ni cliente SMTP. Este borrador está aislado y no expone precios ni nombres de otros proveedores.</div>' +
+    '<div class="hitl-notice"><strong>Control humano obligatorio:</strong> sin envío automático ni conexión SMTP. Este borrador está aislado y no revela montos ni nombres de competidores.</div>' +
     '<div class="draft-fields">' +
     '<div class="full"><label class="field-lbl" for="dr-to">Destinatario (correo del proveedor)</label>' +
     '<input id="dr-to" class="field-input" type="email" placeholder="ventas@proveedor.cl" value="' + esc(meta.to) + '"></div>' +
-    '<div><label class="field-lbl" for="dr-name">Nombre del responsable</label>' +
+    '<div><label class="field-lbl" for="dr-name">Nombre del firmante</label>' +
     '<input id="dr-name" class="field-input" type="text" placeholder="Ej. Camila Rojas" value="' + esc(meta.name) + '"></div>' +
-    '<div><label class="field-lbl" for="dr-role">Cargo / Área</label>' +
-    '<input id="dr-role" class="field-input" type="text" placeholder="Ej. Compras Técnicas" value="' + esc(meta.role) + '"></div>' +
+    '<div><label class="field-lbl" for="dr-role">Cargo / Unidad</label>' +
+    '<input id="dr-role" class="field-input" type="text" placeholder="Ej. Ingeniería y Compras" value="' + esc(meta.role) + '"></div>' +
     '</div>' +
-    '<div id="dr-guard" class="draft-guard"' + (hasBrackets ? '' : ' hidden') + '>Completa el correo destinatario y los corchetes <code>[...]</code> antes de enviar desde tu cliente de correo.</div>' +
+    '<div id="dr-guard" class="draft-guard"' + (hasBrackets ? '' : ' hidden') + '>Completa el destinatario y reemplaza los campos <code>[...]</code> antes de despachar desde tu cliente de correo.</div>' +
     '<div><h3 class="insp-section-hd">Asunto</h3><div class="mail-subj">' + esc(d.draft.subject) + '</div></div>' +
     '<div><h3 class="insp-section-hd">Cuerpo del borrador (' + esc(d.draft.draft_id) + ')</h3><pre class="mail-body" id="dr-preview">' + esc(resolvedBody) + '</pre></div>' +
     '<div class="btn-row">' +
-    '<button type="button" class="btn" id="btn-copy-draft" data-label="Copiar cuerpo">Copiar cuerpo</button>' +
-    '<button type="button" class="btn primary" id="btn-dl-eml" data-label="Descargar .eml">Descargar .eml</button>' +
+    '<button type="button" class="btn" id="btn-copy-draft">Copiar texto</button>' +
+    '<button type="button" class="btn primary" id="btn-dl-eml">Descargar .eml</button>' +
     '</div>';
 
   const toIn = document.getElementById('dr-to');
@@ -2075,13 +2598,13 @@ function renderDraftPane(d) {{
   }});
 }}
 
-function selectOffer(label, itab, openDrawer = false, syncHash = true) {{
+function selectOffer(label, itab, openDrawer = false, syncHash = true, triggerEl = null) {{
   if (!DEC_MAP[label]) return;
   STATE.offer = label;
   STATE.focusLine = DEC_MAP[label].focus_line;
   STATE.prevItab = null;
 
-  document.querySelectorAll('.cmp-row, .m-card').forEach(el => {{
+  document.querySelectorAll('.cmp-row, .m-band').forEach(el => {{
     const active = el.dataset.offer === label;
     el.classList.toggle('selected', active);
     const btn = el.querySelector('.offer-btn');
@@ -2091,7 +2614,7 @@ function selectOffer(label, itab, openDrawer = false, syncHash = true) {{
   if (STATE.view !== 'mesa') setView('mesa', false);
   renderInspector();
   if (itab) setInspectorTab(itab, false);
-  if (openDrawer) openDrawerIfCompact();
+  if (openDrawer) openDrawerIfCompact(triggerEl);
   if (syncHash) pushHash();
   announce('Inspeccionando Oferta ' + label + '.');
 }}
@@ -2110,7 +2633,7 @@ function applyFilter(bucket) {{
   document.getElementById('empty-filter-row').hidden = shown > 0;
 
   let mShown = 0;
-  document.querySelectorAll('#mobile-cards .m-card').forEach(card => {{
+  document.querySelectorAll('#mobile-cards .m-band').forEach(card => {{
     const ok = bucket === 'ALL' || card.dataset.bucket === bucket;
     card.hidden = !ok;
     if (ok) mShown++;
@@ -2119,6 +2642,12 @@ function applyFilter(bucket) {{
   announce(shown + ' ofertas visibles.');
 }}
 
+const SORT_LABELS_ES = {{
+  priority: 'prioridad de decisión',
+  price: 'precio normalizado USD',
+  delivery: 'plazo de entrega'
+}};
+
 function sortTable(key) {{
   if (STATE.sortKey === key) STATE.sortDir *= -1;
   else {{ STATE.sortKey = key; STATE.sortDir = 1; }}
@@ -2126,7 +2655,23 @@ function sortTable(key) {{
   const emptyRow = document.getElementById('empty-filter-row');
   const rows = Array.from(tbody.querySelectorAll('.cmp-row'));
   const attr = 'sort' + key.charAt(0).toUpperCase() + key.slice(1);
-  rows.sort((a, b) => (Number(a.dataset[attr]) - Number(b.dataset[attr])) * STATE.sortDir);
+  rows.sort((a, b) => {{
+    const aDup = a.dataset.isDup === '1' ? 1 : 0;
+    const bDup = b.dataset.isDup === '1' ? 1 : 0;
+    if (aDup !== bDup) return aDup - bDup;
+    if (key === 'price') {{
+      const aMiss = a.dataset.hasPrice === '1' ? 0 : 1;
+      const bMiss = b.dataset.hasPrice === '1' ? 0 : 1;
+      if (aMiss !== bMiss) return aMiss - bMiss;
+    }} else if (key === 'delivery') {{
+      const aMiss = a.dataset.hasDelivery === '1' ? 0 : 1;
+      const bMiss = b.dataset.hasDelivery === '1' ? 0 : 1;
+      if (aMiss !== bMiss) return aMiss - bMiss;
+    }}
+    const diff = (Number(a.dataset[attr]) - Number(b.dataset[attr])) * STATE.sortDir;
+    if (diff !== 0) return diff;
+    return Number(a.dataset.sortPriority) - Number(b.dataset.sortPriority);
+  }});
   rows.forEach(r => tbody.insertBefore(r, emptyRow));
 
   document.querySelectorAll('#cmp-table thead th').forEach(th => {{
@@ -2136,10 +2681,10 @@ function sortTable(key) {{
     btn.dataset.active = active ? 'true' : 'false';
     th.setAttribute('aria-sort', active ? (STATE.sortDir === 1 ? 'ascending' : 'descending') : 'none');
   }});
-  announce('Tabla ordenada por ' + key + '.');
+  const dirEs = STATE.sortDir === 1 ? 'ascendente' : 'descendente';
+  announce('Tabla ordenada por ' + (SORT_LABELS_ES[key] || key) + ' (' + dirEs + ').');
 }}
 
-/* Local Governance Checklist Persistence */
 function initGovernance() {{
   const key = STORAGE_PREFIX + 'gov-done';
   let doneSet = new Set();
@@ -2151,7 +2696,7 @@ function initGovernance() {{
     const total = boxes.length;
     const done = total - remaining;
     const kpi = document.getElementById('kpi-pending-count');
-    if (kpi) kpi.innerHTML = '<span class="mono">' + remaining + '</span> <span class="kpi-unit">' + (remaining === 1 ? 'acción' : 'acciones') + '</span>';
+    if (kpi) kpi.innerHTML = '<span>' + remaining + '</span> <span class="stat-unit">' + (remaining === 1 ? 'pendiente' : 'pendientes') + '</span>';
     const lbl = document.getElementById('gov-progress-label');
     if (lbl) {{
       const remTxt = remaining + (remaining === 1 ? ' pendiente' : ' pendientes');
@@ -2203,7 +2748,15 @@ function restoreFromHash() {{
   }}
 }}
 
-/* Event Wiring */
+function syncMastheadOffset() {{
+  const mh = document.querySelector('.masthead');
+  if (mh) {{
+    document.documentElement.style.setProperty('--masthead-h', Math.ceil(mh.getBoundingClientRect().height) + 'px');
+  }}
+}}
+window.addEventListener('resize', syncMastheadOffset);
+syncMastheadOffset();
+
 bindTablist('.view-tab', btn => setView(btn.dataset.view));
 bindTablist('.insp-tab', btn => setInspectorTab(btn.dataset.itab));
 
@@ -2220,19 +2773,19 @@ document.querySelectorAll('.sort-btn').forEach(btn => {{
 document.querySelectorAll('.cmp-row').forEach(tr => {{
   tr.addEventListener('click', (ev) => {{
     if (ev.target.closest('a, input')) return;
-    selectOffer(tr.dataset.offer, null, true);
+    selectOffer(tr.dataset.offer, null, true, true, tr.querySelector('.offer-btn'));
   }});
 }});
 
 document.querySelectorAll('[data-select-offer]').forEach(btn => {{
   btn.addEventListener('click', (ev) => {{
     ev.stopPropagation();
-    selectOffer(btn.dataset.selectOffer, btn.dataset.inspectorTab || null, btn.dataset.openDrawer === '1');
+    selectOffer(btn.dataset.selectOffer, btn.dataset.inspectorTab || null, btn.dataset.openDrawer === '1', true, btn);
   }});
 }});
 
 document.querySelectorAll('[data-jump-offer]').forEach(btn => {{
-  btn.addEventListener('click', () => selectOffer(btn.dataset.jumpOffer, 'source', true));
+  btn.addEventListener('click', () => selectOffer(btn.dataset.jumpOffer, 'source', true, true, btn));
 }});
 
 document.querySelectorAll('[data-copy-sha]').forEach(btn => {{
@@ -2254,7 +2807,7 @@ const srcSearch = document.getElementById('src-search');
 if (srcSearch) {{
   srcSearch.addEventListener('input', () => {{
     const q = srcSearch.value.trim().toLowerCase();
-    document.querySelectorAll('#src-grid .src-card').forEach(card => {{
+    document.querySelectorAll('#src-grid .src-sheet').forEach(card => {{
       card.hidden = q && !card.dataset.search.includes(q);
     }});
   }});
@@ -2338,8 +2891,15 @@ def write_outputs(
     output_dir: Path,
     source_texts: dict[str, str] | None = None,
 ) -> dict[str, Path]:
-    """Escribe auditoría JSON, reportes MD/HTML/CSV y un borrador por proveedor."""
+    """Escribe auditoría JSON, reportes MD/HTML/CSV, fuentes WOFF2 locales y un borrador por proveedor."""
     output_dir.mkdir(parents=True, exist_ok=True)
+    pkg_fonts = Path(__file__).resolve().parent / "fonts"
+    if pkg_fonts.is_dir():
+        out_fonts = output_dir / "fonts"
+        out_fonts.mkdir(parents=True, exist_ok=True)
+        for wf in pkg_fonts.glob("*.woff2"):
+            shutil.copy2(wf, out_fonts / wf.name)
+
     drafts_dir = output_dir / "borradores_proveedores"
     drafts_dir.mkdir(parents=True, exist_ok=True)
     for stale in drafts_dir.glob("consulta_proveedor_*"):

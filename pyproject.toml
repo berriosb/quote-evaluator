@@ -23,6 +23,9 @@ quote-eval = "quote_evaluator.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+quote_evaluator = ["fonts/*.woff2"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
